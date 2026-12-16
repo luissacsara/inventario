@@ -190,7 +190,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 18:10 ya pedidos</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 18:40 código directo</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
@@ -235,8 +235,14 @@ tr.rep td{background:var(--redbg)}
 .mes th,.mes td{white-space:nowrap;padding:8px 10px}.mes th.ca{background:light-dark(#eef4fb,#1a2430)}.mes th.ct{background:light-dark(#eef8f1,#18281e)}
 .mes td.fin,.mes th.fin{font-weight:800;border-left:2px solid var(--line)}.mes tfoot td{border-top:2px solid var(--ink)}
 .qlin{width:96px;min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);text-align:right;font-size:17px;font-weight:700}
+.btn.encarro{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
 .pedav{padding:12px 16px;margin-bottom:12px;border-left:5px solid var(--ok);background:var(--okbg)}
 .pedl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:6px}
+.pedl>span:first-child{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.pedb{display:flex;gap:6px;flex:0 0 auto}
+.mas summary{cursor:pointer;color:var(--red);font-weight:700;margin-top:4px}
+.mas{max-height:220px;overflow:auto}
+@media (max-width:600px){.pedl{flex-wrap:wrap}.pedb{width:100%}.pedb .btn{flex:1}}
 .ped{padding:14px 16px;margin-bottom:14px}
 .pedh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
 .pedh small{display:block;color:var(--mut)}
@@ -579,15 +585,20 @@ function copiarHP(){
     for(const i of (x.items||[]))L.push(`  - ${P[i.p]?.codigo||i.n}: pidió ${num(i.q)}${x.estado==='atendido'&&x.despachado?', despachado '+num(dsp[i.p]||0):''}`)}
   navigator.clipboard?.writeText(L.join('\n')).then(()=>toast('Historial copiado'),()=>toast('No se pudo copiar'));
 }
+// Lista para pedir al almacén: se arma desde el catálogo y se guarda en este equipo hasta enviarla
+let CARRO=(()=>{try{return JSON.parse(localStorage.getItem('carroPed')||'[]')}catch(_){return []}})();
+const carroSave=()=>{try{localStorage.setItem('carroPed',JSON.stringify(CARRO))}catch(_){}};
+const sugT=p=>Math.max(1,Math.ceil((+p.minT||1)*2-Math.max(0,st(p).t)));
+function carroTog(id){const i=CARRO.indexOf(id);if(i>=0){CARRO.splice(i,1);toast('Quitado de la lista para pedir')}else{CARRO.push(id);toast(`Agregado a la lista para pedir (${CARRO.length})`)}carroSave();render()}
 function openPed(){
   if(!active().length){toast('Primero agrega productos');return}
-  form={tipo:'pedido',lines:[]};
+  form={tipo:'pedido',lines:CARRO.filter(id=>P[id]).map(id=>({p:id,q:sugT(P[id]),c:0}))};
   open(`<h2>Pedir al almacén</h2>
    <p class="hint" style="margin-top:0">Cuenta lo que falta en la tienda y anota cuánto necesitas. El almacén recibe el pedido y lo despacha; el stock se mueve recién cuando lo despachan.</p>
    <div class="grid"><label class="f">Nota (opcional)<input id="fn" maxlength="140" placeholder="Ej.: urgente para el sábado"></label></div>
    <datalist id="dlP">${active().map(p=>`<option value="${esc(p._l)}">`).join('')}</datalist>
-   <div class="addl"><label class="f">Producto<input id="lp" list="dlP" placeholder="Escribe código o nombre" autocomplete="off"></label>
-   <label class="f">Cantidad<input id="lq" type="number" inputmode="decimal" min="0" step="any"></label>
+   <div class="addl"><label class="f">Código o producto<input id="lp" list="dlP" placeholder="Ej.: LF7205" autocomplete="off"></label>
+   <label class="f">Cantidad<input id="lq" type="number" inputmode="decimal" min="0" step="any" placeholder="Vacío = sugerida"></label>
    <button class="btn" data-a="addl">Agregar</button></div>
    <div class="acts" style="margin:6px 0 0"><button class="btn sm" data-a="pedsug">Agregar sugeridos según mínimos de tienda</button></div>
    <div id="lines"></div><div class="err" id="ferr"></div>
@@ -604,7 +615,7 @@ function savePed(){HPED=null;
   const ref=doc(collection(fs,'pedidos'));
   setDoc(ref,{estado:'pendiente',items:f.lines.map(l=>({p:l.p,q:l.q,n:P[l.p]?label(P[l.p]):''})),nota:$('#fn').value.trim(),por:ME.uid,porNombre:ME.nombre||'',fechaMs:Date.now()})
    .catch(e=>toast(e?.code==='permission-denied'?'No se envió: falta actualizar las reglas de Firestore.':'No se envió el pedido. Revisa tu conexión.'));
-  close();toast(navigator.onLine?'Pedido enviado al almacén':'Pedido guardado: se enviará al reconectar');
+  CARRO=[];carroSave();close();render();toast(navigator.onLine?'Pedido enviado al almacén':'Pedido guardado: se enviará al reconectar');
 }
 function pedDesp(id){
   const x=PEDS.find(y=>y.id===id);if(!x)return;
@@ -614,9 +625,11 @@ function pedDesp(id){
   openMov('traslado',ls,'a');form.ped=id;$('#fn').value=('Pedido de '+(x.porNombre||'tienda')+(x.nota?': '+x.nota:'')).slice(0,140);
   if(faltan.length)$('#ferr').textContent='No alcanza el stock para todo; se ajustó la cantidad de: '+faltan.join(', ');
 }
+function resItems(its){its=its||[];const u=its.reduce((t,i)=>t+(+i.q||0),0),c=i=>esc((P[i.p]?.codigo||P[i.p]?.nombre||i.n||'?')+' ×'+num(i.q));
+  return `<b>${its.length} producto${its.length===1?'':'s'} · ${num(u)} unidades</b><br>${its.slice(0,6).map(c).join(', ')}${its.length>6?`<details class="mas"><summary>y ${its.length-6} más (ver todos)</summary>${its.slice(6).map(c).join(', ')}</details>`:''}`}
 function elegirProv(){
   open(`<h2>Ingreso de mercadería</h2><p class="hint" style="margin-top:0">Tienes ${PEDP.length===1?'1 pedido':PEDP.length+' pedidos'} al proveedor esperando. Si lo que llegó es de un pedido, toca <b>Llegó</b>: se cargan solos los productos y solo corriges lo que llegó distinto.</p>
-   ${PEDP.map(x=>`<div class="pedl card" style="padding:10px 14px;margin-bottom:8px"><span><b>${esc(x.proveedor||'Proveedor')}</b> · pedido el ${esc(fCorta(x.fechaMs))}${x.recepciones?.length?' · <span class="tag t-w">llegó en parte</span>':''}<br><small>${(x.items||[]).map(i=>esc((P[i.p]?.codigo||P[i.p]?.nombre||i.n||'?')+' ×'+num(i.q))).join(', ')}</small></span><span style="display:flex;gap:6px"><button class="btn pri sm" data-a="provllego" data-k="${esc(x.id)}">Llegó</button><button class="btn sm" data-a="pedcancel" data-k="${esc(x.id)}">Cancelar</button></span></div>`).join('')}
+   ${PEDP.map(x=>`<div class="pedl card" style="padding:10px 14px;margin-bottom:8px"><span><b>${esc(x.proveedor||'Proveedor')}</b> · pedido el ${esc(fCorta(x.fechaMs))}${x.recepciones?.length?' · <span class="tag t-w">llegó en parte</span>':''}<br><small>${resItems(x.items)}</small></span><span class="pedb"><button class="btn pri sm" data-a="provllego" data-k="${esc(x.id)}">Llegó</button><button class="btn sm" data-a="pedcancel" data-k="${esc(x.id)}">Cancelar</button></span></div>`).join('')}
    <div class="mfoot"><button class="btn" data-a="close">Cerrar</button><button class="btn" data-a="ing0">Ingreso sin pedido</button></div>`);
 }
 function provLlego(id){
@@ -628,7 +641,7 @@ function provLlego(id){
 }
 function elegirPed(){
   open(`<h2>Pedidos de tienda</h2><p class="hint" style="margin-top:0">${PEDS.length?`La tienda tiene ${PEDS.length===1?'1 pedido pendiente':PEDS.length+' pedidos pendientes'}. Toca Despachar y se cargan solos los productos y cantidades.`:'No hay pedidos pendientes de la tienda. Si necesitas mandar mercadería igual, usa "Traslado sin pedido".'}</p>
-   ${PEDS.map(x=>`<div class="pedl card" style="padding:10px 14px;margin-bottom:8px"><span><b>${esc(x.porNombre||'Tienda')}</b> · ${esc(fCorta(x.fechaMs))}${x.nota?' · '+esc(x.nota):''}<br><small>${(x.items||[]).map(i=>esc((P[i.p]?.codigo||P[i.p]?.nombre||i.n||'?')+' ×'+num(i.q))).join(', ')}</small></span><span style="display:flex;gap:6px"><button class="btn pri sm" data-a="peddesp" data-k="${esc(x.id)}">Despachar</button><button class="btn sm" data-a="pedcancel" data-k="${esc(x.id)}">Cancelar</button></span></div>`).join('')}
+   ${PEDS.map(x=>`<div class="pedl card" style="padding:10px 14px;margin-bottom:8px"><span><b>${esc(x.porNombre||'Tienda')}</b> · ${esc(fCorta(x.fechaMs))}${x.nota?' · '+esc(x.nota):''}<br><small>${resItems(x.items)}</small></span><span class="pedb"><button class="btn pri sm" data-a="peddesp" data-k="${esc(x.id)}">Despachar</button><button class="btn sm" data-a="pedcancel" data-k="${esc(x.id)}">Cancelar</button></span></div>`).join('')}
    <div class="mfoot"><a class="btn" href="#pedidos" data-a="close">Historial de pedidos</a><button class="btn" data-a="close">Cerrar</button><button class="btn" data-a="trasl0">Traslado sin pedido</button></div>`);
 }
 function pedCancel(id,b){HPED=null;
@@ -705,7 +718,7 @@ function bloqueCostos(p){
 function vTienda(){
   return `<div class="acts">
    <button class="btn pri" data-a="mov" data-t="salida" data-l="t">Registrar venta o salida</button>
-   <button class="btn" data-a="ped">Pedir al almacén</button>
+   <button class="btn${CARRO.length?' pri':''}" data-a="ped">Pedir al almacén${CARRO.length?` <span class="badge bped">${CARRO.length}</span>`:''}</button>
    <a class="btn" href="#pedidos">Historial de pedidos</a>
    <button class="btn" data-a="mov" data-t="ajuste" data-l="t">Ajuste por conteo</button></div>`+(pedErr?'<p class="err">Los pedidos todavía no están activados: falta actualizar las reglas de Firestore.</p>':'')
    +(PEDS.length?`<div class="card pedav"><b>${PEDS.length===1?'1 pedido':PEDS.length+' pedidos'} esperando al almacén</b>${PEDS.map(x=>`<div class="pedl"><span>${esc(fCorta(x.fechaMs))} · ${esc(x.porNombre||'')} · ${(x.items||[]).length} producto${(x.items||[]).length===1?'':'s'}</span>${x.por===ME.uid||isAdmin()?`<button class="btn sm" data-a="pedcancel" data-k="${esc(x.id)}">Cancelar</button>`:''}</div>`).join('')}</div>`:'')+vCat();
@@ -724,7 +737,7 @@ function vCat(){
     <div class="pb"><div class="pt"><b>${esc(p.nombre)}</b><small>${esc([pres,p.marca].filter(Boolean).join(' · '))}</small></div>
     <div class="pv"><div><small>Precio unidad</small><b>${+p.pMenor?sol(p.pMenor):'—'}</b></div><div><small>Por mayor</small><b>${+p.pMayor?sol(p.pMayor):'—'}</b></div></div>
     <div class="ps"><span class="tag ${s.t>0?'t-ok':'t-r'}">Tienda ${num(s.t)}</span>${cliente?'':`<span class="tag t-n">Almacén ${num(s.a)}</span>`}</div>
-    ${bloqueCostos(p)}</div></article>`}).join('')||'<p class="empty">Ningún producto coincide con la búsqueda.</p>'}</div>`;
+    ${bloqueCostos(p)}${cliente?'':`<button class="btn sm ${CARRO.includes(p.id)?'encarro':''}" data-a="carro" data-k="${esc(p.id)}">${CARRO.includes(p.id)?'✓ En la lista para pedir (quitar)':'+ Agregar a lista para pedir'}</button>`}</div></article>`}).join('')||'<p class="empty">Ningún producto coincide con la búsqueda.</p>'}</div>`;
 }
 function pintarFoto(el,src){if(typeof src==='string'&&src.startsWith('data:image/')){el.innerHTML='';const i=new Image();i.alt='';i.src=src;el.appendChild(i)}}
 function cargarFotos(){
@@ -793,7 +806,7 @@ function openMov(tipo,lines,loc){
    ${tipo==='ajuste'?'<p class="hint" style="margin-top:0">Escribe la cantidad que contaste físicamente. El sistema registra la diferencia contra el stock actual.</p>':''}
    <div class="grid">${head}<label class="f">${tipo==='ingreso'?'Proveedor o N° de guía/factura':tipo==='salida'?'Cliente o comprobante':'Nota'}<input id="fn" maxlength="140"></label></div>
    <datalist id="dlP">${active().map(p=>`<option value="${esc(p._l)}">`).join('')}</datalist>
-   <div class="addl${tipo==='ingreso'&&costOK?' c4':''}"><label class="f">Producto<input id="lp" list="dlP" placeholder="Escribe para buscar" autocomplete="off"></label>
+   <div class="addl${tipo==='ingreso'&&costOK?' c4':''}"><label class="f">Código o producto<input id="lp" list="dlP" placeholder="Ej.: LF7205 o escribe para buscar" autocomplete="off"></label>
    <label class="f">${tipo==='ajuste'?'Contado':'Cantidad'}<input id="lq" type="number" inputmode="decimal" min="0" step="any"></label>
    ${tipo==='ingreso'&&costOK?'<label class="f cfld">Costo unit.<input id="lc" type="number" inputmode="decimal" min="0" step="any" placeholder="Opcional"></label>':''}
    <button class="btn" data-a="addl">Agregar</button></div>
@@ -812,9 +825,12 @@ function drawLines(){
    ${form.lines.map((l,i)=>`<tr><td>${esc(P[l.p]?._l||'')}</td><td class="num">${nfmt(st(P[l.p])[k])}</td><td class="num">${l.pq!=null?`<small class="hint" style="display:block;margin:0">pedido ${num(l.pq)}</small>`:''}<input class="qlin" type="number" min="0" step="any" inputmode="decimal" data-li="${i}" value="${esc(l.q)}" aria-label="Cantidad"></td>${esCompra()?`<td class="num"><input class="qlin" type="number" min="0" step="any" inputmode="decimal" data-lc="${i}" value="${l.c>0?esc(l.c):''}" placeholder="—" aria-label="Costo unitario"></td>`:''}<td><button class="btn sm" data-a="rml" data-i="${i}">Quitar</button></td></tr>`).join('')}</tbody></table>`
    :'<p class="hint">Agrega uno o más productos a esta operación.</p>';
 }
+// Acepta la opción de la lista o el código escrito a mano (LF7205, lf 7205, vls54…)
+function prodDe(v){v=String(v||'').trim();if(LBL[v])return LBL[v];const k=codKey(v);if(k.length<2)return null;const ps=active().filter(p=>codKey(p.codigo)===k||codKey(p.nombre)===k);return ps.length===1?ps[0].id:null}
 function addLine(){
-  const id=LBL[$('#lp').value.trim()],n=parseFloat($('#lq').value);
-  if(!id){$('#ferr').textContent='Elige un producto de la lista.';return}
+  const id=prodDe($('#lp').value);let n=parseFloat($('#lq').value);
+  if(!id){$('#ferr').textContent='No encuentro ese código. Escríbelo completo (ej. LF7205) o elígelo de la lista.';return}
+  if($('#lq').value===''&&form.tipo==='pedido')n=sugT(P[id]);
   if(!(n>=0)||(form.tipo!=='ajuste'&&!(n>0))){$('#ferr').textContent='Escribe una cantidad válida.';return}
   const c=esCompra()?parseFloat($('#lc').value):0;
   if(esCompra()&&$('#lc').value!==''&&!(c>0)){$('#ferr').textContent='El costo debe ser mayor que cero (o déjalo vacío).';return}
@@ -1181,7 +1197,7 @@ document.addEventListener('click',async e=>{
   else if(a==='trasl0'){close();openMov('traslado',null,'a')}
   else if(a==='sug')sugerir();
   else if(a==='addl')addLine();
-  else if(a==='rml'){form.lines.splice(+b.dataset.i,1);drawLines()}
+  else if(a==='rml'){const r=form.lines.splice(+b.dataset.i,1)[0];if(form.tipo==='pedido'&&r){CARRO=CARRO.filter(x=>x!==r.p);carroSave()}drawLines()}
   else if(a==='savemov')saveMov();
   else if(a==='faltcopy')copiarFalt();
   else if(a==='hpcopy')copiarHP();
@@ -1189,6 +1205,7 @@ document.addEventListener('click',async e=>{
   else if(a==='hpprov'){hpTipo='proveedor'}
   else if(a==='faltrel'){FALT=null;render()}
   else if(a==='ped')openPed();
+  else if(a==='carro')carroTog(b.dataset.k);
   else if(a==='pedsug')pedSug();
   else if(a==='saveped')savePed();
   else if(a==='peddesp')pedDesp(b.dataset.k);
@@ -1229,6 +1246,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&$('#ov').classList.contains('on'))close();
+  if(e.key==='Enter'&&e.target.id==='lp'&&$('#lq')?.value===''&&form?.tipo!=='pedido'){e.preventDefault();if(prodDe(e.target.value)){$('#lq').focus()}else $('#ferr').textContent='No encuentro ese código. Escríbelo completo (ej. LF7205) o elígelo de la lista.';return}
   if(e.key==='Enter'&&(e.target.id==='lq'||e.target.id==='lp')){e.preventDefault();addLine()}
   if(e.key==='Enter'&&e.target.matches('tr.rowc'))kardex(e.target.dataset.k);
 });
