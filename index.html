@@ -190,7 +190,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 15:15 colores</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 15:30 catálogo</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
@@ -553,8 +553,7 @@ function vCat(){
     <div class="pb"><div class="pt"><b>${esc(p.nombre)}</b><small>${esc([pres,p.marca].filter(Boolean).join(' · '))}</small></div>
     <div class="pv"><div><small>Precio unidad</small><b>${+p.pMenor?sol(p.pMenor):'—'}</b></div><div><small>Por mayor</small><b>${+p.pMayor?sol(p.pMayor):'—'}</b></div></div>
     <div class="ps"><span class="tag ${s.t>0?'t-ok':'t-r'}">Tienda ${num(s.t)}</span>${cliente?'':`<span class="tag t-n">Almacén ${num(s.a)}</span>`}</div>
-    ${bloqueCostos(p)}
-    ${cliente?'':`<button class="btn sm" data-a="prod" data-k="${esc(p.id)}">Editar precios y foto</button>`}</div></article>`}).join('')||'<p class="empty">Ningún producto coincide con la búsqueda.</p>'}</div>`;
+    ${bloqueCostos(p)}</div></article>`}).join('')||'<p class="empty">Ningún producto coincide con la búsqueda.</p>'}</div>`;
 }
 function pintarFoto(el,src){if(typeof src==='string'&&src.startsWith('data:image/')){el.innerHTML='';const i=new Image();i.alt='';i.src=src;el.appendChild(i)}}
 function cargarFotos(){
