@@ -50,6 +50,8 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--red);outline-offset
 #navbar a.on{background:var(--red);color:#fff}
 .me{border-top:1px solid rgba(255,255,255,.12);padding:12px 10px 0;display:grid;gap:8px;font-size:14px;color:#b9bbbf}
 .me .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.25)}
+.btnped{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink);border-color:var(--red);border-width:2px}
+.btnped .badge{background:var(--red);color:#fff}
 .subtabs{display:flex;gap:6px;margin-bottom:14px;border-bottom:2px solid var(--line);overflow-x:auto}
 .subtabs a{flex:none;padding:12px 16px;font-weight:700;font-size:17px;color:var(--mut);text-decoration:none;border-bottom:4px solid transparent;margin-bottom:-2px;display:flex;align-items:center;gap:6px}
 .subtabs a.on{color:var(--ink);border-color:var(--red)}
@@ -176,7 +178,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 10:00</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 10:30</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
@@ -438,7 +440,7 @@ const sugerido=p=>Math.max(1,Math.ceil(+p.minA*2-st(p).a));
 let PED={},pmarca='',verNo=false;
 const pedSel=p=>PED[p.id]||(PED[p.id]={sel:false,q:sugerido(p)});
 const subAlm=()=>{const n=faltan().filter(p=>!p.noPedir).length;return `<div class="subtabs" role="tablist"><a href="#almacen" role="tab" class="${view==='almacen'?'on':''}">Stock del almacén</a><a href="#porpedir" role="tab" class="${view==='porpedir'?'on':''}">Por pedir${n?` <span class="badge">${n}</span>`:''}</a></div>`};
-function vPedir(){return subAlm()+vPedir0()}
+function vPedir(){return `<div class="acts"><a class="btn" href="#almacen">← Volver al almacén</a></div>`+vPedir0()}
 function vPedir0(){
   const todos=faltan(),marcas=[...new Set(todos.map(p=>p.marca).filter(Boolean))].sort();
   const lista=todos.filter(p=>!pmarca||p.marca===pmarca),si=lista.filter(p=>!p.noPedir),no=lista.filter(p=>p.noPedir);
@@ -465,12 +467,13 @@ function vPedir0(){
 const pedMarcados=()=>faltan().filter(p=>!p.noPedir&&(!pmarca||p.marca===pmarca)&&pedSel(p).sel);
 
 function vAlm(){
-  const ps=active();
-  const acts=subAlm()+`<div class="acts">
+  const ps=active();const nPed=faltan().filter(p=>!p.noPedir).length;
+  const acts=`<div class="acts">
    <button class="btn pri" data-a="mov" data-t="ingreso" data-l="a">Ingreso de mercadería</button>
    <button class="btn" data-a="mov" data-t="traslado" data-l="a">Trasladar a tienda</button>
    <button class="btn" data-a="mov" data-t="salida" data-l="a">Salida por mayor</button>
-   <button class="btn" data-a="mov" data-t="ajuste" data-l="a">Ajuste por conteo</button></div>`;
+   <button class="btn" data-a="mov" data-t="ajuste" data-l="a">Ajuste por conteo</button>
+   <a class="btn btnped" href="#porpedir">Por pedir${nPed?` <span class="badge">${nPed}</span>`:''}</a></div>`;
   if(!ps.length)return acts+vacio();
   const ql=q.toLowerCase(),cats=[...new Set(ps.map(p=>p.categoria).filter(Boolean))].sort();
   const est=p=>{const a=st(p).a;return a<0?['t-r','Stock negativo']:+p.minA>0&&a<=+p.minA?['t-r','Comprar']:['t-ok','OK']};
