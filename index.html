@@ -117,6 +117,18 @@ td.num b,td.num{font-size:17px}
 .ph{aspect-ratio:4/3;background:linear-gradient(160deg,light-dark(#f1efea,#24252a),light-dark(#e4e1da,#1a1b1e));display:grid;place-items:center;overflow:hidden}
 .ph span{font:700 28px/1 "Barlow Condensed",sans-serif;color:var(--mut);text-transform:none;padding:8px 14px;border:2px solid var(--line);border-radius:8px}
 .ph img{width:100%;height:100%;object-fit:contain;background:#fff}
+.phx{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;text-align:center}
+.phx b{font:700 34px/1 "Barlow Condensed",sans-serif;letter-spacing:.5px;color:var(--mut)}
+.phx small{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--mut)}
+.pc.tint{border-top:4px solid hsl(var(--h) 62% 52%)}
+.pc.tint .ph{background:radial-gradient(circle at 85% 15%,light-dark(hsl(var(--h) 80% 97%),hsl(var(--h) 35% 24%)) 0 18%,transparent 19%),radial-gradient(circle at 10% 95%,light-dark(hsl(var(--h) 70% 88%),hsl(var(--h) 30% 15%)) 0 22%,transparent 23%),linear-gradient(150deg,light-dark(hsl(var(--h) 75% 94%),hsl(var(--h) 28% 19%)),light-dark(hsl(var(--h) 55% 85%),hsl(var(--h) 30% 13%)))}
+.pc.tint .phx b{color:light-dark(hsl(var(--h) 55% 28%),hsl(var(--h) 70% 82%))}
+.pc.tint .phx small{color:light-dark(hsl(var(--h) 45% 38%),hsl(var(--h) 45% 70%))}
+.ctag{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap;background:light-dark(hsl(var(--h,0) 70% 93%),hsl(var(--h,0) 30% 22%));color:light-dark(hsl(var(--h,0) 50% 30%),hsl(var(--h,0) 60% 80%))}
+.catf .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:hsl(var(--h) 62% 52%);vertical-align:middle}
+.catf .chips.sub button.on{background:hsl(var(--h,0) 55% 42%);border-color:hsl(var(--h,0) 55% 42%);color:#fff}
+.catf .chips.sub button.on .dot{background:#fff}
+.catf .chips.sub button.on:not([style]){background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .pb{padding:12px 14px 14px;display:grid;gap:10px;flex:1;align-content:start}
 .pt b{display:block;font-size:23px;line-height:1.2}.pt small{color:var(--ink);opacity:.85;font-size:18px;font-weight:600}
 .pv{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -178,7 +190,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 15:00 botones</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 15:15 colores</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
@@ -261,14 +273,18 @@ const num=n=>(Math.round((+n||0)*100)/100).toLocaleString('es-PE');
 const fmtF=t=>t?new Date(t).toLocaleString('es-PE',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
 const nfmt=n=>`<span class="${n<0?'neg':''}">${num(n)}</span>`;
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3000)};
+const HUES=[[/kit/i,228],[/aire/i,210],[/cabina/i,268],[/aceite.*elem/i,46],[/aceite/i,30],[/petr.*elem/i,170],[/petr/i,150],[/gasol/i,12],[/separador/i,190],[/refriger/i,318]];
+function hueOf(p){const t=(p.sub||'')+' '+(p.categoria||'');for(const [r,h] of HUES)if(r.test(p.sub||''))return h;if(/aceites?$/i.test(p.categoria||''))return 40;let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%360;return t.trim()?h:null}
+const hs=p=>{const h=hueOf(p);return h==null?'':` style="--h:${h}"`};
+const ctag=p=>catTxt(p)?`<span class="ctag"${hs(p)}>${esc(p.sub||p.categoria)}</span>`:'';
 const catTxt=p=>[p.categoria,p.sub].filter(Boolean).join(' › ');
 const matchCat=(p,v)=>!v||p.categoria===v||catTxt(p)===v;
 function catOpts(ps,sel){const m={};for(const p of ps){if(!p.categoria)continue;(m[p.categoria]=m[p.categoria]||new Set);if(p.sub)m[p.categoria].add(p.sub)}
   return Object.keys(m).sort().map(c=>`<option value="${esc(c)}" ${c===sel?'selected':''}>${esc(c)} (todas)</option>`+[...m[c]].sort().map(sb=>{const v=c+' › '+sb;return `<option value="${esc(v)}" ${v===sel?'selected':''}>&nbsp;&nbsp;&nbsp;› ${esc(sb)}</option>`}).join('')).join('')}
 function catChips(ps,sel,key){const m={};for(const p of ps){if(!p.categoria)continue;(m[p.categoria]=m[p.categoria]||{n:0,s:{}});m[p.categoria].n++;if(p.sub)m[p.categoria].s[p.sub]=(m[p.categoria].s[p.sub]||0)+1}
-  const cat=sel.split(' › ')[0],b=(v,t,on,n)=>`<button type="button" class="${on?'on':''}" data-cf="${key}" data-v="${esc(v)}">${esc(t)}${n!=null?` <small>${n}</small>`:''}</button>`;
+  const cat=sel.split(' › ')[0],b=(v,t,on,n,h)=>`<button type="button" class="${on?'on':''}" data-cf="${key}" data-v="${esc(v)}"${h!=null?` style="--h:${h}"`:''}>${h!=null?'<i class="dot"></i>':''}${esc(t)}${n!=null?` <small>${n}</small>`:''}</button>`;
   let h=`<div class="catf"><div class="chips">${b('','Todas',!sel,ps.length)}${Object.keys(m).sort().map(c=>b(c===cat&&sel===c?'':c,(c===cat?'▾ ':'▸ ')+c,c===cat,m[c].n)).join('')}</div>`;
-  if(cat&&m[cat]&&Object.keys(m[cat].s).length)h+=`<div class="chips sub">${b(cat,'Todas las de '+cat,sel===cat)}${Object.keys(m[cat].s).sort().map(sb=>b(cat+' › '+sb,sb,sel===cat+' › '+sb,m[cat].s[sb])).join('')}</div>`;
+  if(cat&&m[cat]&&Object.keys(m[cat].s).length)h+=`<div class="chips sub">${b(cat,'Todas las de '+cat,sel===cat)}${Object.keys(m[cat].s).sort().map(sb=>b(cat+' › '+sb,sb,sel===cat+' › '+sb,m[cat].s[sb],hueOf({categoria:cat,sub:sb}))).join('')}</div>`;
   return h+'</div>'}
 const label=p=>[p.nombre,p.presentacion,p.marca].filter(Boolean).join(' · ')+(p.codigo?' ['+p.codigo+']':'');
 const estado=t=>{$('#estado').textContent=t};
@@ -501,7 +517,7 @@ function vAlm(){
     <label class="chk"><input type="checkbox" id="low" ${onlyLow?'checked':''}> Solo por comprar</label>
     <button class="btn sm" data-a="csv">Copiar tabla</button>${catChips(ps,fcat,'f')}</div>
   <div class="card scroll"><table class="stack"><thead><tr><th>Producto</th><th>Categoría</th><th class="num">Cantidad</th><th class="num">Mínimo</th><th>Estado</th></tr></thead><tbody>
-  ${rows.map(p=>{const [c,t]=est(p);return `<tr class="rowc" data-k="${esc(p.id)}" tabindex="0"><td class="pn"><b>${esc(p.nombre)}</b><small>${esc([p.presentacion,p.marca,p.codigo].filter(Boolean).join(' · '))}</small></td><td>${esc(catTxt(p))}</td>
+  ${rows.map(p=>{const [c,t]=est(p);return `<tr class="rowc" data-k="${esc(p.id)}" tabindex="0"><td class="pn"><b>${esc(p.nombre)}</b><small>${esc([p.presentacion,p.marca,p.codigo].filter(Boolean).join(' · '))}</small></td><td>${ctag(p)}</td>
     <td class="num"><b>${nfmt(st(p).a)}</b></td><td class="num">${+p.minA?num(p.minA):'—'}</td><td><span class="tag ${c}">${t}</span></td></tr>`}).join('')||'<tr><td colspan="5" class="empty">Ningún producto coincide con la búsqueda.</td></tr>'}
   </tbody></table></div><p class="note">Toca un producto para ver su kardex (historial de entradas y salidas con saldos).</p>`;
 }
@@ -533,7 +549,7 @@ function vCat(){
    <label class="chk"><input type="checkbox" id="mcli" ${cliente?'checked':''}> Modo cliente</label>${catChips(ps,ccat,'c')}</div>
    ${cliente?'<p class="hint" style="margin-top:0">Modo cliente: se ocultan los costos y el stock del almacén para mostrar la pantalla al cliente.</p>':''}
    <div class="cat">${rows.map(p=>{const s=st(p),pres=p.presentacion||'';
-    return `<article class="pc"><div class="ph" data-foto="${esc(p.id)}" data-v="${esc(p.foto||'')}"><span>${esc(pres||'Producto')}</span></div>
+    return `<article class="pc${hueOf(p)!=null?' tint':''}"${hs(p)}><div class="ph" data-foto="${esc(p.id)}" data-v="${esc(p.foto||'')}"><div class="phx"><b>${esc(p.codigo||pres||'Producto')}</b>${p.sub||p.categoria?`<small>${esc(p.sub||p.categoria)}</small>`:''}</div></div>
     <div class="pb"><div class="pt"><b>${esc(p.nombre)}</b><small>${esc([pres,p.marca].filter(Boolean).join(' · '))}</small></div>
     <div class="pv"><div><small>Precio unidad</small><b>${+p.pMenor?sol(p.pMenor):'—'}</b></div><div><small>Por mayor</small><b>${+p.pMayor?sol(p.pMayor):'—'}</b></div></div>
     <div class="ps"><span class="tag ${s.t>0?'t-ok':'t-r'}">Tienda ${num(s.t)}</span>${cliente?'':`<span class="tag t-n">Almacén ${num(s.a)}</span>`}</div>
@@ -575,7 +591,7 @@ function vProd(){
 
   <span class="hint" style="margin:0">${rows.length} de ${active().length}</span>${catChips(active(),pcat,'p')}</div>
   <div class="card scroll"><table class="stack"><thead><tr><th>Producto</th><th>Presentación</th><th>Marca</th><th>Categoría</th><th class="num">Mín. almacén</th><th class="num">Mín. tienda</th><th></th></tr></thead><tbody>
-  ${rows.map(p=>`<tr><td class="pn"><b>${esc(p.nombre)}</b><small>${esc(p.codigo||'')}</small></td><td>${esc(p.presentacion||'')}</td><td>${esc(p.marca||'')}</td><td>${esc(catTxt(p))}${p.obs?`<small style="display:block;color:#b45309">⚠ ${esc(p.obs)}</small>`:''}</td><td class="num">${num(p.minA)}</td><td class="num">${num(p.minT)}</td>
+  ${rows.map(p=>`<tr><td class="pn"><b>${esc(p.nombre)}</b><small>${esc(p.codigo||'')}</small></td><td>${esc(p.presentacion||'')}</td><td>${esc(p.marca||'')}</td><td>${ctag(p)}${p.obs?`<small style="display:block;color:#b45309">⚠ ${esc(p.obs)}</small>`:''}</td><td class="num">${num(p.minA)}</td><td class="num">${num(p.minT)}</td>
   <td><button class="btn sm" data-a="prod" data-k="${esc(p.id)}">Editar</button></td></tr>`).join('')||(pq||pcat?'<tr><td colspan="7" class="empty">No hay productos que coincidan.</td></tr>':'<tr><td colspan="7" class="empty">Aún no hay productos.</td></tr>')}
   </tbody></table></div>`;
 }
