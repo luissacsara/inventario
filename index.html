@@ -178,7 +178,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 10:30 voz</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 11:00 buscador</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
@@ -275,7 +275,7 @@ let ME=null,P={},H=[],U=[],LBL={};
 let view='inicio',q='',fcat='',onlyLow=false,hTipo='',hDias='7',form=null;
 let subs=[],hSub=null,meSub=null,started=false,loadedP=false;
 // Catálogo: costos (precios de compra), configuración y fotos
-let C={},CFG={},costOK=false,cSub=null,FOTOS={},fotoObs=null,cq='',ccat='';
+let C={},CFG={},costOK=false,cSub=null,FOTOS={},fotoObs=null,cq='',ccat='',pq='',pcat='';
 let cliente=false;try{cliente=localStorage.getItem('modoCliente')==='1'}catch(_){}
 const sol=n=>{n=+n||0;return (Math.abs(n*100-Math.round(n*100))>1e-6?n.toFixed(3):n.toFixed(2))};
 const fCorta=t=>t?new Date(t).toLocaleDateString('es-PE',{day:'2-digit',month:'short',year:'2-digit'}):'';
@@ -549,11 +549,16 @@ function vMov(){
   </tbody></table></div>${isAdmin()?'<p class="note">Anular borra el movimiento y devuelve el stock a como estaba. Solo los administradores ven este botón.</p>':''}`;
 }
 function vProd(){
+  const ql=pq.trim().toLowerCase(),qk=codKey(pq),cats=[...new Set(active().map(p=>p.categoria).filter(Boolean))].sort();
+  const rows=active().filter(p=>(!ql||label(p).toLowerCase().includes(ql)||(qk.length>=2&&codKey(p.codigo).includes(qk)))&&(!pcat||p.categoria===pcat));
   return `<div class="acts"><button class="btn pri" data-a="prod">Agregar producto</button><button class="btn" data-a="imp">Importar lista</button><button class="btn" data-a="imph">Importar historial de compras</button><button class="btn" data-a="impm">Importar mínimos y precios</button></div>
   <p class="hint" style="margin-top:0">Cada presentación es un producto aparte (por ejemplo: el mismo aceite en cuarto, galón y balde). Los mínimos activan las alertas de reposición y compra.</p>
+  <div class="bar"><input type="search" id="pq" placeholder="Buscar por código, nombre o marca" value="${esc(pq)}" aria-label="Buscar producto">
+  <select id="pcat" aria-label="Categoría"><option value="">Todas las categorías</option>${cats.map(c=>`<option ${c===pcat?'selected':''}>${esc(c)}</option>`).join('')}</select>
+  <span class="hint" style="margin:0">${rows.length} de ${active().length}</span></div>
   <div class="card scroll"><table class="stack"><thead><tr><th>Producto</th><th>Presentación</th><th>Marca</th><th>Categoría</th><th class="num">Mín. almacén</th><th class="num">Mín. tienda</th><th></th></tr></thead><tbody>
-  ${active().map(p=>`<tr><td class="pn"><b>${esc(p.nombre)}</b><small>${esc(p.codigo||'')}</small></td><td>${esc(p.presentacion||'')}</td><td>${esc(p.marca||'')}</td><td>${esc(p.categoria||'')}</td><td class="num">${num(p.minA)}</td><td class="num">${num(p.minT)}</td>
-  <td><button class="btn sm" data-a="prod" data-k="${esc(p.id)}">Editar</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty">Aún no hay productos.</td></tr>'}
+  ${rows.map(p=>`<tr><td class="pn"><b>${esc(p.nombre)}</b><small>${esc(p.codigo||'')}</small></td><td>${esc(p.presentacion||'')}</td><td>${esc(p.marca||'')}</td><td>${esc(p.categoria||'')}</td><td class="num">${num(p.minA)}</td><td class="num">${num(p.minT)}</td>
+  <td><button class="btn sm" data-a="prod" data-k="${esc(p.id)}">Editar</button></td></tr>`).join('')||(pq||pcat?'<tr><td colspan="7" class="empty">No hay productos que coincidan.</td></tr>':'<tr><td colspan="7" class="empty">Aún no hay productos.</td></tr>')}
   </tbody></table></div>`;
 }
 function vEq(){
@@ -860,13 +865,14 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.matches('tr.rowc'))kardex(e.target.dataset.k);
 });
 document.addEventListener('input',e=>{
-  if(e.target.id==='q'||e.target.id==='cq'){const k=e.target.id;if(k==='q')q=e.target.value;else cq=e.target.value;const pos=e.target.selectionStart;render();const n=$('#'+k);if(n){n.focus();n.setSelectionRange(pos,pos)}}
+  if(e.target.id==='q'||e.target.id==='cq'||e.target.id==='pq'){const k=e.target.id;if(k==='q')q=e.target.value;else if(k==='pq')pq=e.target.value;else cq=e.target.value;const pos=e.target.selectionStart;render();const n=$('#'+k);if(n){n.focus();n.setSelectionRange(pos,pos)}}
 });
 document.addEventListener('change',e=>{
   const id=e.target.id;
   if(id==='costemp'){setDoc(doc(fs,'config','general'),{costosEmpleados:e.target.checked},{merge:true}).then(()=>toast('Permiso actualizado')).catch(()=>toast('No se pudo cambiar el permiso'));return}
   if(id==='fm'){costoVis();return}
   if(id==='ccat'){ccat=e.target.value;render();return}
+  if(id==='pcat'){pcat=e.target.value;render();return}
   if(id==='pmarca'){pmarca=e.target.value;render();return}
   if(e.target.dataset.ped){const p=P[e.target.dataset.ped];if(p){pedSel(p).sel=e.target.checked;render()}return}
   if(e.target.dataset.pq){const p=P[e.target.dataset.pq];if(p){pedSel(p).q=Math.max(1,Math.round(+e.target.value||1));}return}
@@ -900,7 +906,7 @@ function asisCerrar(){$('#asis').hidden=true;$('#asisBtn').hidden=!window.ASISTE
 // Inventario que esta persona puede ver, en texto compacto (los costos solo si tiene permiso)
 // Códigos dichos por voz: el dictado confunde B/V, S/Z/C, I/Y y escribe letras como palabras ("be ele ese 54").
 const LETRAS={A:'A',BE:'B',VE:'B',UVE:'B',CE:'C',DE:'D',E:'E',EFE:'F',GE:'G',HACHE:'H',I:'I',JOTA:'J',KA:'K',ELE:'L',EME:'M',ENE:'N',O:'O',PE:'P',CU:'Q',ERE:'R',ERRE:'R',ESE:'S',TE:'T',U:'U',EQUIS:'X',YE:'Y',ZETA:'Z',SETA:'Z'};
-const codKey=x=>String(x||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]/g,'').replace(/V/g,'B').replace(/[ZC]/g,'S').replace(/Y/g,'I').replace(/W/g,'U');
+function codKey(x){return String(x||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]/g,'').replace(/V/g,'B').replace(/[ZC]/g,'S').replace(/Y/g,'I').replace(/W/g,'U')}
 function codigosEn(q){
   const up=String(q||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   const deletreado=up.split(/[^A-Z0-9]+/).map(w=>LETRAS[w]&&w.length>1?LETRAS[w]:w).join('');
@@ -911,8 +917,10 @@ function codigosEn(q){
 function asisContexto(q,hall){
   const pideCosto=/cost|compr|precio|pag|subi|baj|caro|barat/i.test(q||'');
   const nombrados=new Set((hall||codigosEn(q)).map(p=>p.id));
-  const L=['ESTILO: habla como un compañero de trabajo amable y natural, en español de Perú, sin sonar a robot. Ve directo a la respuesta, sin repetir la pregunta ni saludar cada vez. Si la pregunta es corta, responde corto. Si algo no está claro, pregunta de vuelta en pocas palabras.','DICTADO: la pregunta puede venir de voz; la B y la V suenan igual (VLS es BLS), y también se confunden S/Z/C e I/Y. CÓDIGOS RECONOCIDOS EN LA PREGUNTA: '+((hall||codigosEn(q)).map(p=>p.codigo).join(', ')||'ninguno'),`HOY: ${new Date().toLocaleDateString('es-PE')}`,`USUARIO: ${ME?.nombre||''} (${ROLES[ME?.rol]||''})`,costOK?'COSTOS: visibles (las compras solo vienen en los productos que tocan la pregunta; si falta el costo de alguno, pide que pregunten por su código)':'COSTOS: no visibles para este usuario','PRODUCTOS (codigo|marca|presentacion|a|t|minA|minT|pu|pm|compras|obs):'];
-  for(const p of active()){const s=st(p);let l=`${p.codigo||p.nombre}|${p.marca||''}|${p.presentacion||''}|a=${num(s.a)}|t=${num(s.t)}`;
+  const L=['ESTILO: habla como un compañero de trabajo amable y natural, en español de Perú, sin sonar a robot. Ve directo a la respuesta, sin repetir la pregunta ni saludar cada vez. Si la pregunta es corta, responde corto. Si algo no está claro, pregunta de vuelta en pocas palabras. Si la respuesta sería una lista larga (más de 10 productos), da el total y unos pocos ejemplos, y di que la lista completa se ve en Tienda o Almacén con el buscador. Para contar usa siempre el RESUMEN EXACTO. No puedes cambiar datos (categorías, precios, stock): si te lo piden, explica que eso se hace en Productos.','DICTADO: la pregunta puede venir de voz; la B y la V suenan igual (VLS es BLS), y también se confunden S/Z/C e I/Y. CÓDIGOS RECONOCIDOS EN LA PREGUNTA: '+((hall||codigosEn(q)).map(p=>p.codigo).join(', ')||'ninguno'),`HOY: ${new Date().toLocaleDateString('es-PE')}`,`USUARIO: ${ME?.nombre||''} (${ROLES[ME?.rol]||''})`,costOK?'COSTOS: visibles (las compras solo vienen en los productos que tocan la pregunta; si falta el costo de alguno, pide que pregunten por su código)':'COSTOS: no visibles para este usuario','PRODUCTOS (codigo|marca|categoria|presentacion|a|t|minA|minT|pu|pm|compras|obs):'];
+  {const act=active(),cnt=f=>{const m={};for(const p of act){const k=f(p)||'(sin dato)';m[k]=(m[k]||0)+1}return Object.entries(m).sort((x,y)=>y[1]-x[1]).map(([k,v])=>k+': '+v).join(', ')};
+   L.splice(3,0,'RESUMEN EXACTO (usa estos números para contar, no cuentes tú las líneas): total productos: '+act.length,'por marca: '+cnt(p=>p.marca),'por categoría: '+cnt(p=>p.categoria),'por marca y categoría: '+cnt(p=>(p.marca||'(sin marca)')+' / '+(p.categoria||'(sin categoría)')),'por inicio de código: '+cnt(p=>(String(p.codigo||'').toUpperCase().match(/^[A-Z]+/)||[''])[0]),'faltan en almacén: '+act.filter(p=>+p.minA>0&&st(p).a<=+p.minA).length)}
+  for(const p of active()){const s=st(p);let l=`${p.codigo||p.nombre}|${p.marca||''}|${p.categoria||''}|${p.presentacion||''}|a=${num(s.a)}|t=${num(s.t)}`;
     if(+p.minA)l+=`|minA=${num(p.minA)}`;if(+p.minT)l+=`|minT=${num(p.minT)}`;if(+p.pMenor)l+=`|pu=${num(p.pMenor)}`;if(+p.pMayor)l+=`|pm=${num(p.pMayor)}`;
     if(p.nombre&&p.codigo&&p.nombre!==p.codigo)l+=`|nombre=${p.nombre}`;if(p.noPedir)l+='|no se pide';
     if(costOK&&(nombrados.has(p.id)||(pideCosto&&!nombrados.size))){const u=ult3(p.id);if(u.length)l+='|compras: '+u.map(x=>`${cCompra(x)} ${fCompra(x)}${x.o?' ('+x.o+')':''}`).join('; ')}
