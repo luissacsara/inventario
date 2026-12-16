@@ -178,7 +178,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 14:45 subcategorías</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 15:00 botones</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
@@ -212,6 +212,14 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 .msg.ia{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:4px}
 .msg.err{align-self:flex-start;background:var(--redbg);color:var(--red);font-size:16px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.bar.stk{position:sticky;top:0;z-index:6;background:var(--bg);padding:8px 0;margin-top:-8px}
+.catf{flex:1 1 100%;display:flex;flex-direction:column;gap:6px}
+.catf .chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
+.catf .chips button{white-space:nowrap;flex:0 0 auto}
+.catf .chips button small{opacity:.7;font-weight:500}
+.catf .chips button.on{background:var(--red);border-color:var(--red);color:#fff}
+.catf .chips.sub button{min-height:36px;font-size:14px}
+.catf .chips.sub button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .chips button{min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:15px;font-weight:600}
 #asisForm{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);align-items:center}
 #asisIn{flex:1;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:17px}
@@ -257,6 +265,11 @@ const catTxt=p=>[p.categoria,p.sub].filter(Boolean).join(' › ');
 const matchCat=(p,v)=>!v||p.categoria===v||catTxt(p)===v;
 function catOpts(ps,sel){const m={};for(const p of ps){if(!p.categoria)continue;(m[p.categoria]=m[p.categoria]||new Set);if(p.sub)m[p.categoria].add(p.sub)}
   return Object.keys(m).sort().map(c=>`<option value="${esc(c)}" ${c===sel?'selected':''}>${esc(c)} (todas)</option>`+[...m[c]].sort().map(sb=>{const v=c+' › '+sb;return `<option value="${esc(v)}" ${v===sel?'selected':''}>&nbsp;&nbsp;&nbsp;› ${esc(sb)}</option>`}).join('')).join('')}
+function catChips(ps,sel,key){const m={};for(const p of ps){if(!p.categoria)continue;(m[p.categoria]=m[p.categoria]||{n:0,s:{}});m[p.categoria].n++;if(p.sub)m[p.categoria].s[p.sub]=(m[p.categoria].s[p.sub]||0)+1}
+  const cat=sel.split(' › ')[0],b=(v,t,on,n)=>`<button type="button" class="${on?'on':''}" data-cf="${key}" data-v="${esc(v)}">${esc(t)}${n!=null?` <small>${n}</small>`:''}</button>`;
+  let h=`<div class="catf"><div class="chips">${b('','Todas',!sel,ps.length)}${Object.keys(m).sort().map(c=>b(c===cat&&sel===c?'':c,(c===cat?'▾ ':'▸ ')+c,c===cat,m[c].n)).join('')}</div>`;
+  if(cat&&m[cat]&&Object.keys(m[cat].s).length)h+=`<div class="chips sub">${b(cat,'Todas las de '+cat,sel===cat)}${Object.keys(m[cat].s).sort().map(sb=>b(cat+' › '+sb,sb,sel===cat+' › '+sb,m[cat].s[sb])).join('')}</div>`;
+  return h+'</div>'}
 const label=p=>[p.nombre,p.presentacion,p.marca].filter(Boolean).join(' · ')+(p.codigo?' ['+p.codigo+']':'');
 const estado=t=>{$('#estado').textContent=t};
 $('#titulo').textContent='Inventario '+(window.NOMBRE_NEGOCIO||'');
@@ -410,10 +423,11 @@ function render(){
   $('#pgt').textContent=VW[view][0];$('#pgd').textContent=VW[view][1];
   const m=$('#main');
   if(!loadedP){m.innerHTML='<div class="empty">Cargando inventario…</div>';return}
-  if(view==='tienda'){m.innerHTML=vTienda();cargarFotos();return}
+  if(view==='tienda'){m.innerHTML=vTienda();cargarFotos();centrarChips();return}
   if(view==='porpedir'){m.innerHTML=vPedir();return}
-  m.innerHTML=view==='almacen'?vAlm():view==='movimientos'?vMov():view==='productos'?vProd():view==='equipo'?vEq():vInicio();
+  m.innerHTML=view==='almacen'?vAlm():view==='movimientos'?vMov():view==='productos'?vProd():view==='equipo'?vEq():vInicio();centrarChips();
 }
+function centrarChips(){for(const o of document.querySelectorAll('.catf button.on')){const r=o.parentElement;r.scrollLeft=Math.max(0,o.offsetLeft-r.offsetLeft-r.clientWidth/2+o.offsetWidth/2)}}
 const vacio=()=>`<div class="card empty"><h3>Todavía no hay productos</h3><p>Empieza agregando tus productos uno por uno o pega tu lista desde Excel con su stock actual.</p>
   <div class="acts" style="justify-content:center"><button class="btn pri" data-a="imp">Importar lista</button><button class="btn" data-a="prod">Agregar producto</button></div></div>`;
 const pnom=p=>`${esc(p.nombre)}${p.presentacion?' · '+esc(p.presentacion):''}`;
@@ -482,12 +496,12 @@ function vAlm(){
   const ql=q.toLowerCase(),cats=[...new Set(ps.map(p=>p.categoria).filter(Boolean))].sort();
   const est=p=>{const a=st(p).a;return a<0?['t-r','Stock negativo']:+p.minA>0&&a<=+p.minA?['t-r','Comprar']:['t-ok','OK']};
   const rows=ps.filter(p=>(!ql||label(p).toLowerCase().includes(ql))&&matchCat(p,fcat)&&(!onlyLow||est(p)[1]!=='OK'));
-  return acts+`<div class="bar"><input type="search" id="q" placeholder="Buscar producto, marca o código" value="${esc(q)}" aria-label="Buscar">
-    <select id="fcat" aria-label="Categoría"><option value="">Todas las categorías</option>${catOpts(ps,fcat)}</select>
+  return acts+`<div class="bar stk"><input type="search" id="q" placeholder="Buscar producto, marca o código" value="${esc(q)}" aria-label="Buscar">
+
     <label class="chk"><input type="checkbox" id="low" ${onlyLow?'checked':''}> Solo por comprar</label>
-    <button class="btn sm" data-a="csv">Copiar tabla</button></div>
+    <button class="btn sm" data-a="csv">Copiar tabla</button>${catChips(ps,fcat,'f')}</div>
   <div class="card scroll"><table class="stack"><thead><tr><th>Producto</th><th>Categoría</th><th class="num">Cantidad</th><th class="num">Mínimo</th><th>Estado</th></tr></thead><tbody>
-  ${rows.map(p=>{const [c,t]=est(p);return `<tr class="rowc" data-k="${esc(p.id)}" tabindex="0"><td class="pn"><b>${esc(p.nombre)}</b><small>${esc([p.presentacion,p.marca,p.codigo].filter(Boolean).join(' · '))}</small></td><td>${esc(p.categoria||'')}</td>
+  ${rows.map(p=>{const [c,t]=est(p);return `<tr class="rowc" data-k="${esc(p.id)}" tabindex="0"><td class="pn"><b>${esc(p.nombre)}</b><small>${esc([p.presentacion,p.marca,p.codigo].filter(Boolean).join(' · '))}</small></td><td>${esc(catTxt(p))}</td>
     <td class="num"><b>${nfmt(st(p).a)}</b></td><td class="num">${+p.minA?num(p.minA):'—'}</td><td><span class="tag ${c}">${t}</span></td></tr>`}).join('')||'<tr><td colspan="5" class="empty">Ningún producto coincide con la búsqueda.</td></tr>'}
   </tbody></table></div><p class="note">Toca un producto para ver su kardex (historial de entradas y salidas con saldos).</p>`;
 }
@@ -514,9 +528,9 @@ function vCat(){
   if(!ps.length)return '<div class="card empty"><h3>El catálogo está vacío</h3><p>Agrega productos en el módulo Productos.</p></div>';
   const ql=cq.toLowerCase(),cats=[...new Set(ps.map(p=>p.categoria).filter(Boolean))].sort();
   const rows=ps.filter(p=>(!ql||label(p).toLowerCase().includes(ql))&&matchCat(p,ccat));
-  return `<div class="bar"><input type="search" id="cq" placeholder="Buscar en el catálogo" value="${esc(cq)}" aria-label="Buscar en el catálogo">
-   <select id="ccat" aria-label="Categoría"><option value="">Todas las categorías</option>${catOpts(ps,ccat)}</select>
-   <label class="chk"><input type="checkbox" id="mcli" ${cliente?'checked':''}> Modo cliente</label></div>
+  return `<div class="bar stk"><input type="search" id="cq" placeholder="Buscar en el catálogo" value="${esc(cq)}" aria-label="Buscar en el catálogo">
+
+   <label class="chk"><input type="checkbox" id="mcli" ${cliente?'checked':''}> Modo cliente</label>${catChips(ps,ccat,'c')}</div>
    ${cliente?'<p class="hint" style="margin-top:0">Modo cliente: se ocultan los costos y el stock del almacén para mostrar la pantalla al cliente.</p>':''}
    <div class="cat">${rows.map(p=>{const s=st(p),pres=p.presentacion||'';
     return `<article class="pc"><div class="ph" data-foto="${esc(p.id)}" data-v="${esc(p.foto||'')}"><span>${esc(pres||'Producto')}</span></div>
@@ -557,9 +571,9 @@ function vProd(){
   const rows=active().filter(p=>(!ql||label(p).toLowerCase().includes(ql)||(qk.length>=2&&codKey(p.codigo).includes(qk)))&&matchCat(p,pcat));
   return `<div class="acts"><button class="btn pri" data-a="prod">Agregar producto</button><button class="btn" data-a="imp">Importar lista</button><button class="btn" data-a="imph">Importar historial de compras</button><button class="btn" data-a="impm">Importar mínimos y precios</button><button class="btn" data-a="impc">Importar categorías</button></div>
   <p class="hint" style="margin-top:0">Cada presentación es un producto aparte (por ejemplo: el mismo aceite en cuarto, galón y balde). Los mínimos activan las alertas de reposición y compra.</p>
-  <div class="bar"><input type="search" id="pq" placeholder="Buscar por código, nombre o marca" value="${esc(pq)}" aria-label="Buscar producto">
-  <select id="pcat" aria-label="Categoría"><option value="">Todas las categorías</option>${catOpts(active(),pcat)}</select>
-  <span class="hint" style="margin:0">${rows.length} de ${active().length}</span></div>
+  <div class="bar stk"><input type="search" id="pq" placeholder="Buscar por código, nombre o marca" value="${esc(pq)}" aria-label="Buscar producto">
+
+  <span class="hint" style="margin:0">${rows.length} de ${active().length}</span>${catChips(active(),pcat,'p')}</div>
   <div class="card scroll"><table class="stack"><thead><tr><th>Producto</th><th>Presentación</th><th>Marca</th><th>Categoría</th><th class="num">Mín. almacén</th><th class="num">Mín. tienda</th><th></th></tr></thead><tbody>
   ${rows.map(p=>`<tr><td class="pn"><b>${esc(p.nombre)}</b><small>${esc(p.codigo||'')}</small></td><td>${esc(p.presentacion||'')}</td><td>${esc(p.marca||'')}</td><td>${esc(catTxt(p))}${p.obs?`<small style="display:block;color:#b45309">⚠ ${esc(p.obs)}</small>`:''}</td><td class="num">${num(p.minA)}</td><td class="num">${num(p.minT)}</td>
   <td><button class="btn sm" data-a="prod" data-k="${esc(p.id)}">Editar</button></td></tr>`).join('')||(pq||pcat?'<tr><td colspan="7" class="empty">No hay productos que coincidan.</td></tr>':'<tr><td colspan="7" class="empty">Aún no hay productos.</td></tr>')}
@@ -982,7 +996,8 @@ function asisMic(){
   try{reco.start()}catch(_){reco=null;btn.classList.remove('rec')}
 }
 document.addEventListener('submit',e=>{if(e.target.id==='asisForm'){e.preventDefault();asisPreguntar($('#asisIn').value)}});
-document.addEventListener('click',e=>{const c=e.target.closest('.chips button');if(c)asisPreguntar(c.dataset.q)});
+document.addEventListener('click',e=>{const f=e.target.closest('[data-cf]');if(f){const v=f.dataset.v;if(f.dataset.cf==='f')fcat=v;else if(f.dataset.cf==='c')ccat=v;else pcat=v;render();return}
+  const c=e.target.closest('.chips button');if(c&&c.dataset.q)asisPreguntar(c.dataset.q)});
 if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{};
 
 document.addEventListener('toggle',e=>{if(e.target.id==='dno')verNo=e.target.open},true);
