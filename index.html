@@ -190,7 +190,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 16:00 traslado</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 16:45 historial</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
@@ -226,6 +226,12 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .badge.bped{background:#1f8a4c;color:#fff;box-shadow:0 0 0 2px #fff}
 a.btn{text-decoration:none;color:inherit}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px}
+.kpi{padding:12px 16px}.kpi small{display:block;color:var(--mut);font-weight:600}.kpi b{font:700 32px/1.1 "Barlow Condensed",sans-serif}
+.kpi.bad b,.neg{color:var(--red)}
+.alerta{padding:12px 16px;margin-bottom:14px;border-left:5px solid var(--warn);background:var(--warnbg)}.alerta p{margin:6px 0 0}
+h3.sec{margin:18px 0 8px;font-size:19px}
+tr.rep td{background:var(--redbg)}
 .pedav{padding:12px 16px;margin-bottom:12px;border-left:5px solid var(--ok);background:var(--okbg)}
 .pedl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:6px}
 .ped{padding:14px 16px;margin-bottom:14px}
@@ -311,7 +317,7 @@ let fs;
 try{fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(_){fs=getFirestore(app)}
 
 /* ---------- estado ---------- */
-let ME=null,P={},H=[],U=[],LBL={},PEDS=[],pedErr=false,pedN0=-1;
+let ME=null,P={},H=[],U=[],LBL={},PEDS=[],pedErr=false,pedN0=-1,FALT=null,fDias='30',fLoc='',fCarg=false,HPED=null,hpDias='30',hpEst='';
 let view='inicio',q='',fcat='',onlyLow=false,hTipo='',hDias='7',form=null;
 let subs=[],hSub=null,meSub=null,started=false,loadedP=false;
 // Catálogo: costos (precios de compra), configuración y fotos
@@ -433,7 +439,8 @@ function subHist(){
 
 /* ---------- vistas ---------- */
 const VW={inicio:['Inicio','Resumen del almacén y la tienda.'],
-  pedidos:['Almacén · Pedidos de tienda','Lo que la tienda pidió. Despacha para trasladar la mercadería del almacén a la tienda.'],
+  faltantes:['Movimientos · Reporte de faltantes','Diferencias encontradas al contar (ajustes por conteo): qué faltó, dónde, cuándo y quién contó.'],
+  pedidos:['Historial de pedidos de tienda','Todos los pedidos que hizo la tienda: qué pidió, cuánto se despachó, quién lo atendió y cuándo.'],
   porpedir:['Almacén · Por pedir','Productos del almacén que están en su mínimo o por debajo. Marca los que vas a pedir y arma el pedido.'],
   almacen:['Almacén','Cantidades en almacén, ingresos de mercadería, traslados a la tienda y salidas por mayor.'],
   tienda:['Tienda','Catálogo con precios, stock en tienda y el costo de las 3 últimas compras de cada producto.'],
@@ -443,7 +450,7 @@ const VW={inicio:['Inicio','Resumen del almacén y la tienda.'],
 function render(){
   if(!ME||!started)return;
   if(view==='equipo'&&!isAdmin())view='inicio';
-  document.querySelectorAll('#navbar a').forEach(a=>a.classList.toggle('on',a.dataset.v===view||((view==='porpedir'||view==='pedidos')&&a.dataset.v==='almacen')||(view==='pedtienda'&&a.dataset.v==='tienda')));
+  document.querySelectorAll('#navbar a').forEach(a=>a.classList.toggle('on',a.dataset.v===view||((view==='porpedir'||view==='pedidos')&&a.dataset.v==='almacen')||(view==='faltantes'&&a.dataset.v==='movimientos')||(view==='pedtienda'&&a.dataset.v==='tienda')));
   const pend=U.filter(u=>u.rol==='pendiente').length;
   const nPed=faltan().filter(p=>!p.noPedir).length;
   $('#navAlm').innerHTML='Almacén'+(PEDS.length?`<span class="badge bped" title="Pedidos de la tienda">${PEDS.length}</span>`:'')+(nPed?`<span class="badge" title="Productos por pedir">${nPed}</span>`:'');
@@ -454,6 +461,7 @@ function render(){
   if(view==='tienda'){m.innerHTML=vTienda();cargarFotos();centrarChips();return}
   if(view==='porpedir'){m.innerHTML=vPedir();return}
   if(view==='pedidos'){m.innerHTML=vPedidos();return}
+  if(view==='faltantes'){m.innerHTML=vFalt();return}
   m.innerHTML=view==='almacen'?vAlm():view==='movimientos'?vMov():view==='productos'?vProd():view==='equipo'?vEq():vInicio();centrarChips();
 }
 function centrarChips(){for(const o of document.querySelectorAll('.catf button.on')){const r=o.parentElement;r.scrollLeft=Math.max(0,o.offsetLeft-r.offsetLeft-r.clientWidth/2+o.offsetWidth/2)}}
@@ -487,15 +495,83 @@ const sugerido=p=>Math.max(1,Math.ceil(+p.minA*2-st(p).a));
 let PED={},pmarca='',verNo=false;
 const pedSel=p=>PED[p.id]||(PED[p.id]={sel:false,q:sugerido(p)});
 const subAlm=()=>{const n=faltan().filter(p=>!p.noPedir).length;return `<div class="subtabs" role="tablist"><a href="#almacen" role="tab" class="${view==='almacen'?'on':''}">Stock del almacén</a><a href="#porpedir" role="tab" class="${view==='porpedir'?'on':''}">Por pedir${n?` <span class="badge">${n}</span>`:''}</a></div>`};
+function cargarFalt(){
+  if(fCarg)return;fCarg=true;
+  getDocs(query(collection(fs,'movimientos'),where('tipo','==','ajuste'))).then(s=>{FALT=s.docs.map(d=>({...d.data(),id:d.id}));fCarg=false;if(view==='faltantes')render()})
+   .catch(()=>{FALT=[];fCarg=false;if(view==='faltantes')render()});
+}
+function datosFalt(){
+  const desde=fDias==='all'?0:Date.now()-(+fDias)*864e5;
+  const ms=(FALT||[]).filter(m=>(+m.fechaMs||0)>=desde&&(!fLoc||m.ubic===fLoc)).sort((a,b)=>(+b.fechaMs||0)-(+a.fechaMs||0));
+  const prod={},pers={},inc=[];let uF=0,uS=0,vF=0;
+  const cst=id=>{const u=costOK?ult3(id).find(x=>+x.c>0):null;return u?+u.c:0};
+  for(const m of ms){let mf=0;
+    for(const i of (m.items||[])){const q=+i.q||0;if(!q)continue;const k=i.p,x=prod[k]||(prod[k]={p:k,n:i.n,f:0,s:0,veces:0,ult:0,quien:new Set,loc:new Set});
+      if(q<0){x.f+=-q;uF+=-q;mf+=-q;vF+=-q*cst(k);x.veces++;x.ult=Math.max(x.ult,+m.fechaMs||0);x.quien.add(m.porNombre||'—');x.loc.add(LOC[m.ubic]||m.ubic||'')}else{x.s+=q;uS+=q}}
+    const pp=pers[m.porNombre||'—']||(pers[m.porNombre||'—']={conteos:0,f:0});pp.conteos++;pp.f+=mf;
+    if(mf>0)inc.push({m,mf});}
+  const top=Object.values(prod).filter(x=>x.f>0).sort((a,b)=>b.f-a.f||b.veces-a.veces);
+  return {ms,top,pers,inc,uF,uS,vF,cst};
+}
+function vFalt(){
+  const back='<div class="acts"><a class="btn" href="#movimientos">← Volver a Movimientos</a><button class="btn" data-a="faltcopy">Copiar reporte</button><button class="btn" data-a="faltrel">Actualizar</button></div>';
+  if(!isAdmin())return back+'<div class="card empty"><h3>Solo para administradores</h3></div>';
+  if(FALT===null){cargarFalt();return back+'<div class="empty">Cargando conteos…</div>'}
+  const D=datosFalt(),nom=id=>esc(P[id]?._l||'');
+  const bar=`<div class="bar"><select id="fdias" aria-label="Periodo">${[['7','Últimos 7 días'],['30','Últimos 30 días'],['90','Últimos 3 meses'],['365','Último año'],['all','Todo']].map(([k,v])=>`<option value="${k}" ${k===fDias?'selected':''}>${v}</option>`).join('')}</select>
+   <select id="floc" aria-label="Ubicación"><option value="">Almacén y tienda</option><option value="a" ${fLoc==='a'?'selected':''}>Solo almacén</option><option value="t" ${fLoc==='t'?'selected':''}>Solo tienda</option></select></div>`;
+  if(!D.ms.length)return back+bar+'<div class="card empty"><h3>No hay conteos en este periodo</h3><p>Los faltantes salen de los <b>Ajustes por conteo</b>. Cuando alguien cuente y registre un ajuste, aparecerá aquí.</p></div>';
+  const rep=D.top.filter(x=>x.veces>=2);
+  return back+bar+`<div class="kpis">
+   <div class="card kpi"><small>Conteos registrados</small><b>${D.ms.length}</b></div>
+   <div class="card kpi bad"><small>Unidades faltantes</small><b>${num(D.uF)}</b></div>
+   <div class="card kpi"><small>Unidades sobrantes</small><b>${num(D.uS)}</b></div>
+   ${costOK?`<div class="card kpi bad"><small>Valor aprox. faltante (último costo)</small><b>${sol(D.vF)}</b></div>`:''}</div>
+   ${rep.length?`<div class="card alerta"><b>⚠ Atención: ${rep.length} producto${rep.length===1?'':'s'} con faltantes repetidos</b><p>${rep.slice(0,8).map(x=>esc(P[x.p]?.codigo||x.n)+' ('+x.veces+' veces)').join(', ')}${rep.length>8?'…':''}. Cuando un mismo producto falta varias veces, conviene revisar quién lo maneja, si se está vendiendo sin registrar o si hay pérdidas.</p></div>`:''}
+   <h3 class="sec">Productos con faltantes</h3>
+   ${D.top.length?`<div class="card scroll"><table class="stack"><thead><tr><th>Producto</th><th class="num">Faltó</th><th class="num">Veces</th>${costOK?'<th class="num">Valor aprox.</th>':''}<th>Dónde</th><th>Último conteo</th><th>Contó</th></tr></thead><tbody>
+   ${D.top.map(x=>`<tr${x.veces>=2?' class="rep"':''}><td class="pn"><b>${esc(P[x.p]?.codigo||x.n||'?')}</b><small>${nom(x.p)}</small></td><td class="num"><b class="neg">−${num(x.f)}</b></td><td class="num">${x.veces}</td>${costOK?`<td class="num">${D.cst(x.p)?sol(x.f*D.cst(x.p)):'—'}</td>`:''}<td>${esc([...x.loc].join(', '))}</td><td>${esc(fCorta(x.ult))}</td><td>${esc([...x.quien].join(', '))}</td></tr>`).join('')}
+   </tbody></table></div>`:'<p class="hint">En este periodo no faltó nada: los conteos coincidieron o hubo sobrantes.</p>'}
+   <h3 class="sec">Por persona que contó</h3>
+   <div class="card scroll"><table class="stack"><thead><tr><th>Persona</th><th class="num">Conteos</th><th class="num">Unidades faltantes encontradas</th></tr></thead><tbody>
+   ${Object.entries(D.pers).sort((a,b)=>b[1].f-a[1].f).map(([n,x])=>`<tr><td>${esc(n)}</td><td class="num">${x.conteos}</td><td class="num">${x.f?`<b class="neg">−${num(x.f)}</b>`:'0'}</td></tr>`).join('')}
+   </tbody></table></div>
+   <h3 class="sec">Detalle de cada conteo con faltantes</h3>
+   ${D.inc.length?D.inc.map(({m,mf})=>`<div class="card ped"><div class="pedh"><div><b>${esc(fmtF(m.fechaMs))} · ${esc(LOC[m.ubic]||'')}</b><small>Contó: ${esc(m.porNombre||'—')}${m.nota?' · '+esc(m.nota):''}</small></div><span class="tag t-r">Faltaron ${num(mf)}</span></div>
+     <div>${(m.items||[]).filter(i=>+i.q).map(i=>`<span class="tag ${+i.q<0?'t-r':'t-ok'}">${esc(P[i.p]?.codigo||i.n||'?')} ${+i.q<0?'−'+num(-i.q):'+'+num(i.q)}</span>`).join('')}</div></div>`).join(''):'<p class="hint">Ningún conteo con faltantes en este periodo.</p>'}
+   <p class="note">Un faltante no siempre es robo: puede ser una venta o salida que no se registró, un error al contar o una cantidad mal anotada. Los productos que faltan una y otra vez son los que conviene vigilar.</p>`;
+}
+function copiarFalt(){
+  const D=datosFalt(),per={'7':'últimos 7 días','30':'últimos 30 días','90':'últimos 3 meses','365':'último año','all':'todo el historial'}[fDias];
+  const L=[`REPORTE DE FALTANTES POR CONTEO — ${per}${fLoc?' — '+LOC[fLoc]:''}`,`Generado: ${new Date().toLocaleString('es-PE')}`,`Conteos: ${D.ms.length} · Unidades faltantes: ${num(D.uF)} · Sobrantes: ${num(D.uS)}${costOK?' · Valor aprox. faltante: '+sol(D.vF):''}`,'','Productos con faltantes:'];
+  for(const x of D.top)L.push(`- ${P[x.p]?.codigo||x.n}: faltó ${num(x.f)} (${x.veces} ${x.veces===1?'vez':'veces'}) · ${[...x.loc].join(', ')} · último ${fCorta(x.ult)} · contó ${[...x.quien].join(', ')}`);
+  if(!D.top.length)L.push('- Ninguno');
+  navigator.clipboard?.writeText(L.join('\n')).then(()=>toast('Reporte copiado: pégalo en WhatsApp o en un correo'),()=>toast('No se pudo copiar'));
+}
 function vPedidos(){
-  const back='<div class="acts"><a class="btn" href="#almacen">← Volver al almacén</a></div>';
-  if(pedErr)return back+'<div class="card empty"><h3>Falta activar los pedidos</h3><p>Hay que actualizar las reglas de Firestore (agregar la parte de <b>pedidos</b>). Pídele a Claude las reglas nuevas.</p></div>';
-  if(!PEDS.length)return back+'<div class="card empty"><h3>No hay pedidos pendientes</h3><p>Cuando la tienda pida mercadería con "Pedir al almacén", aparecerá aquí.</p></div>';
-  return back+PEDS.map(x=>`<div class="card ped"><div class="pedh"><div><b>Pedido de ${esc(x.porNombre||'tienda')}</b><small>${esc(fCorta(x.fechaMs))}${x.nota?' · '+esc(x.nota):''}</small></div>
-   <div class="acts" style="margin:0"><button class="btn pri" data-a="peddesp" data-k="${esc(x.id)}">Despachar</button><button class="btn" data-a="pedcancel" data-k="${esc(x.id)}">Cancelar</button></div></div>
-   <table class="lines"><thead><tr><th>Producto</th><th class="num">Pide</th><th class="num">Hay en almacén</th></tr></thead><tbody>
-   ${(x.items||[]).map(i=>{const pr=P[i.p],a=pr?st(pr).a:0;return `<tr><td>${pr?ctag(pr)+' ':''}${esc(pr?._l||i.n||'?')}</td><td class="num"><b>${num(i.q)}</b></td><td class="num"><span class="tag ${a>=i.q?'t-ok':'t-r'}">${num(a)}</span></td></tr>`}).join('')}
-   </tbody></table></div>`).join('');
+  const back=`<div class="acts"><a class="btn" href="#almacen">← Almacén</a><a class="btn" href="#tienda">← Tienda</a><button class="btn" data-a="hpcopy">Copiar historial</button><button class="btn" data-a="hprel">Actualizar</button></div>`;
+  if(pedErr)return back+'<div class="card empty"><h3>Falta activar los pedidos</h3><p>Hay que actualizar las reglas de Firestore (agregar la parte de <b>pedidos</b>).</p></div>';
+  if(HPED===null){getDocs(collection(fs,'pedidos')).then(x=>{HPED=x.docs.map(d=>({...d.data(),id:d.id}));if(view==='pedidos')render()}).catch(()=>{HPED=[];if(view==='pedidos')render()});return back+'<div class="empty">Cargando pedidos…</div>'}
+  const ls=hpLista();
+  const bar=`<div class="bar"><select id="hpdias" aria-label="Periodo">${[['7','Últimos 7 días'],['30','Últimos 30 días'],['90','Últimos 3 meses'],['all','Todo']].map(([k,v])=>`<option value="${k}" ${k===hpDias?'selected':''}>${v}</option>`).join('')}</select>
+   <select id="hpest" aria-label="Estado"><option value="">Todos los estados</option>${Object.entries(PEST).map(([k,v])=>`<option value="${k}" ${k===hpEst?'selected':''}>${v[0]}</option>`).join('')}</select>
+   <span class="hint" style="margin:0">${ls.length} pedido${ls.length===1?'':'s'}</span></div>`;
+  if(!ls.length)return back+bar+'<div class="card empty"><h3>No hay pedidos en este periodo</h3></div>';
+  return back+bar+ls.map(x=>{const dsp={};for(const i of (x.despachado||[]))dsp[i.p]=(dsp[i.p]||0)+i.q;const e=PEST[x.estado]||[x.estado,'t-n'];
+   return `<div class="card ped"><div class="pedh"><div><b>${esc(fmtF(x.fechaMs))} · pidió ${esc(x.porNombre||'—')}</b><small>${x.nota?esc(x.nota)+' · ':''}${x.cerradoMs?`${x.estado==='cancelado'?'Canceló':'Despachó'} ${esc(x.cerradoNombre||'—')} el ${esc(fmtF(x.cerradoMs))}${x.estado==='atendido'?' ('+demora(x.cerradoMs-x.fechaMs)+' después)':''}`:'Esperando al almacén'}</small></div><span class="tag ${e[1]}">${e[0]}</span></div>
+   <table class="lines"><thead><tr><th>Producto</th><th class="num">Pidió</th>${x.estado==='atendido'?'<th class="num">Despachado</th>':''}</tr></thead><tbody>
+   ${(x.items||[]).map(i=>{const d=dsp[i.p]||0;return `<tr><td>${esc(P[i.p]?._l||i.n||'?')}</td><td class="num">${num(i.q)}</td>${x.estado==='atendido'?`<td class="num"><b class="${x.despachado&&d<i.q?'neg':''}">${x.despachado?num(d):'—'}</b></td>`:''}</tr>`}).join('')}
+   </tbody></table></div>`}).join('');
+}
+const PEST={pendiente:['Pendiente','t-w'],atendido:['Despachado','t-ok'],cancelado:['Cancelado','t-n']};
+const demora=ms=>{const h=ms/36e5;return h<1?Math.max(1,Math.round(ms/6e4))+' min':h<48?Math.round(h)+' h':Math.round(h/24)+' días'};
+function hpLista(){const desde=hpDias==='all'?0:Date.now()-(+hpDias)*864e5;return (HPED||[]).filter(x=>(+x.fechaMs||0)>=desde&&(!hpEst||x.estado===hpEst)).sort((a,b)=>(+b.fechaMs||0)-(+a.fechaMs||0))}
+function copiarHP(){
+  const L=['HISTORIAL DE PEDIDOS DE TIENDA',`Generado: ${new Date().toLocaleString('es-PE')}`,''];
+  for(const x of hpLista()){const dsp={};for(const i of (x.despachado||[]))dsp[i.p]=(dsp[i.p]||0)+i.q;
+    L.push(`${fmtF(x.fechaMs)} · ${x.porNombre||'—'} · ${(PEST[x.estado]||[x.estado])[0]}${x.cerradoNombre?' por '+x.cerradoNombre:''}`);
+    for(const i of (x.items||[]))L.push(`  - ${P[i.p]?.codigo||i.n}: pidió ${num(i.q)}${x.estado==='atendido'&&x.despachado?', despachado '+num(dsp[i.p]||0):''}`)}
+  navigator.clipboard?.writeText(L.join('\n')).then(()=>toast('Historial copiado'),()=>toast('No se pudo copiar'));
 }
 function openPed(){
   if(!active().length){toast('Primero agrega productos');return}
@@ -517,7 +593,7 @@ function pedSug(){
   let n=0;for(const l of ls)if(!form.lines.find(x=>x.p===l.p)){form.lines.push(l);n++}
   drawLines();toast(n?`${n} productos agregados: revisa las cantidades`:'Según el sistema no falta nada en tienda');
 }
-function savePed(){
+function savePed(){HPED=null;
   const f=form,err=$('#ferr');if(!f.lines.length){err.textContent='Agrega al menos un producto.';return}
   const ref=doc(collection(fs,'pedidos'));
   setDoc(ref,{estado:'pendiente',items:f.lines.map(l=>({p:l.p,q:l.q,n:P[l.p]?label(P[l.p]):''})),nota:$('#fn').value.trim(),por:ME.uid,porNombre:ME.nombre||'',fechaMs:Date.now()})
@@ -533,13 +609,13 @@ function pedDesp(id){
   if(faltan.length)$('#ferr').textContent='No alcanza el stock para todo; se ajustó la cantidad de: '+faltan.join(', ');
 }
 function elegirPed(){
-  open(`<h2>Trasladar a tienda</h2><p class="hint" style="margin-top:0">La tienda tiene ${PEDS.length} pedidos pendientes. Elige cuál vas a despachar; se cargan solos los productos y cantidades.</p>
-   ${PEDS.map(x=>`<div class="pedl card" style="padding:10px 14px;margin-bottom:8px"><span><b>${esc(x.porNombre||'Tienda')}</b> · ${esc(fCorta(x.fechaMs))}${x.nota?' · '+esc(x.nota):''}<br><small>${(x.items||[]).map(i=>esc((P[i.p]?.codigo||P[i.p]?.nombre||i.n||'?')+' ×'+num(i.q))).join(', ')}</small></span><button class="btn pri sm" data-a="peddesp" data-k="${esc(x.id)}">Despachar</button></div>`).join('')}
-   <div class="mfoot"><button class="btn" data-a="close">Cerrar</button><button class="btn" data-a="trasl0">Traslado sin pedido</button></div>`);
+  open(`<h2>Pedidos de tienda</h2><p class="hint" style="margin-top:0">${PEDS.length?`La tienda tiene ${PEDS.length===1?'1 pedido pendiente':PEDS.length+' pedidos pendientes'}. Toca Despachar y se cargan solos los productos y cantidades.`:'No hay pedidos pendientes de la tienda. Si necesitas mandar mercadería igual, usa "Traslado sin pedido".'}</p>
+   ${PEDS.map(x=>`<div class="pedl card" style="padding:10px 14px;margin-bottom:8px"><span><b>${esc(x.porNombre||'Tienda')}</b> · ${esc(fCorta(x.fechaMs))}${x.nota?' · '+esc(x.nota):''}<br><small>${(x.items||[]).map(i=>esc((P[i.p]?.codigo||P[i.p]?.nombre||i.n||'?')+' ×'+num(i.q))).join(', ')}</small></span><span style="display:flex;gap:6px"><button class="btn pri sm" data-a="peddesp" data-k="${esc(x.id)}">Despachar</button><button class="btn sm" data-a="pedcancel" data-k="${esc(x.id)}">Cancelar</button></span></div>`).join('')}
+   <div class="mfoot"><a class="btn" href="#pedidos" data-a="close">Historial de pedidos</a><button class="btn" data-a="close">Cerrar</button><button class="btn" data-a="trasl0">Traslado sin pedido</button></div>`);
 }
-function pedCancel(id,b){
+function pedCancel(id,b){HPED=null;
   if(b&&!b.dataset.ok){b.dataset.ok='1';b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent='Cancelar'}},4000);return}
-  updateDoc(doc(fs,'pedidos',id),{estado:'cancelado',cerradoPor:ME.uid,cerradoNombre:ME.nombre||'',cerradoMs:Date.now()}).then(()=>toast('Pedido cancelado')).catch(()=>toast('No se pudo cancelar'));
+  updateDoc(doc(fs,'pedidos',id),{estado:'cancelado',cerradoPor:ME.uid,cerradoNombre:ME.nombre||'',cerradoMs:Date.now()}).then(()=>{toast('Pedido cancelado');if($('#ov').classList.contains('on')&&!form)setTimeout(elegirPed,300)}).catch(()=>toast('No se pudo cancelar'));
 }
 function vPedir(){return `<div class="acts"><a class="btn" href="#almacen">← Volver al almacén</a></div>`+vPedir0()}
 function vPedir0(){
@@ -571,11 +647,10 @@ function vAlm(){
   const ps=active();const nPed=faltan().filter(p=>!p.noPedir).length;
   const acts=`<div class="acts">
    <button class="btn pri" data-a="mov" data-t="ingreso" data-l="a">Ingreso de mercadería</button>
-   <button class="btn" data-a="mov" data-t="traslado" data-l="a">Trasladar a tienda</button>
+   <button class="btn" data-a="mov" data-t="traslado" data-l="a">Pedidos de tienda${PEDS.length?` <span class="badge bped" title="Pedidos de la tienda">${PEDS.length}</span>`:''}</button>
    <button class="btn" data-a="mov" data-t="salida" data-l="a">Salida por mayor</button>
    <button class="btn" data-a="mov" data-t="ajuste" data-l="a">Ajuste por conteo</button>
-   <a class="btn btnped" href="#porpedir">Por pedir${nPed?` <span class="badge">${nPed}</span>`:''}</a>
-   <a class="btn btnped" href="#pedidos">Pedidos de tienda${PEDS.length?` <span class="badge">${PEDS.length}</span>`:''}</a></div>`;
+   <a class="btn btnped" href="#porpedir">Por pedir${nPed?` <span class="badge">${nPed}</span>`:''}</a></div>`;
   if(!ps.length)return acts+vacio();
   const ql=q.toLowerCase(),cats=[...new Set(ps.map(p=>p.categoria).filter(Boolean))].sort();
   const est=p=>{const a=st(p).a;return a<0?['t-r','Stock negativo']:+p.minA>0&&a<=+p.minA?['t-r','Comprar']:['t-ok','OK']};
@@ -605,6 +680,7 @@ function vTienda(){
   return `<div class="acts">
    <button class="btn pri" data-a="mov" data-t="salida" data-l="t">Registrar venta o salida</button>
    <button class="btn" data-a="ped">Pedir al almacén</button>
+   <a class="btn" href="#pedidos">Historial de pedidos</a>
    <button class="btn" data-a="mov" data-t="ajuste" data-l="t">Ajuste por conteo</button></div>`+(pedErr?'<p class="err">Los pedidos todavía no están activados: falta actualizar las reglas de Firestore.</p>':'')
    +(PEDS.length?`<div class="card pedav"><b>${PEDS.length===1?'1 pedido':PEDS.length+' pedidos'} esperando al almacén</b>${PEDS.map(x=>`<div class="pedl"><span>${esc(fCorta(x.fechaMs))} · ${esc(x.porNombre||'')} · ${(x.items||[]).length} producto${(x.items||[]).length===1?'':'s'}</span>${x.por===ME.uid||isAdmin()?`<button class="btn sm" data-a="pedcancel" data-k="${esc(x.id)}">Cancelar</button>`:''}</div>`).join('')}</div>`:'')+vCat();
 }
@@ -643,7 +719,7 @@ const itemsTxt=m=>(Array.isArray(m.items)?m.items:[]).map(it=>`${esc(P[it.p]?lab
 const ruta=m=>m.tipo==='traslado'?`${LOC[L(m.origen)]} → ${LOC[L(m.destino)]}`:m.tipo==='ingreso'?`→ ${LOC[L(m.destino)]}`:m.tipo==='salida'?`${LOC[L(m.origen)]} →`:LOC[L(m.ubic)];
 function vMov(){
   const rows=H.filter(m=>!hTipo||m.tipo===hTipo);
-  return `<div class="bar"><select id="htipo" aria-label="Tipo"><option value="">Todos los tipos</option>${Object.entries(TIPOS).map(([k,v])=>`<option value="${k}" ${k===hTipo?'selected':''}>${v}</option>`).join('')}</select>
+  return (isAdmin()?'<div class="acts"><a class="btn pri" href="#faltantes">Reporte de faltantes por conteo</a></div>':'')+`<div class="bar"><select id="htipo" aria-label="Tipo"><option value="">Todos los tipos</option>${Object.entries(TIPOS).map(([k,v])=>`<option value="${k}" ${k===hTipo?'selected':''}>${v}</option>`).join('')}</select>
   <select id="hdias" aria-label="Periodo">${[['1','Últimas 24 horas'],['7','Últimos 7 días'],['30','Últimos 30 días'],['all','Últimos 500']].map(([k,v])=>`<option value="${k}" ${k===hDias?'selected':''}>${v}</option>`).join('')}</select><span class="hint">${rows.length} movimientos</span></div>
   <div class="card scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th>Ubicación</th><th>Productos</th><th>Detalle</th><th>Registró</th>${isAdmin()?'<th></th>':''}</tr></thead><tbody>
   ${rows.map(m=>`<tr><td style="white-space:nowrap">${esc(fmtF(m.fechaMs))}</td><td><span class="tag ${TCLS[m.tipo]||'t-n'}">${esc(TIPOS[m.tipo]||m.tipo)}</span></td><td style="white-space:nowrap">${esc(ruta(m))}</td><td>${itemsTxt(m)}</td>
@@ -721,6 +797,7 @@ function addLine(){
 }
 // Guarda el movimiento y actualiza el stock en una sola operación atómica
 function commitMov(d,items,okMsg,extra){
+  if(d.tipo==='ajuste')FALT=null;
   const b=writeBatch(fs),ref=doc(collection(fs,'movimientos'));
   b.set(ref,{...d,items:items.map(i=>({p:i.p,q:i.q,n:P[i.p]?label(P[i.p]):''})),pids:[...new Set(items.map(i=>i.p))],fechaMs:Date.now(),fecha:serverTimestamp(),por:ME.uid,porNombre:ME.nombre||''});
   const tot={};for(const i of items){const x=delta(d,i.q),t=tot[i.p]||(tot[i.p]={a:0,t:0});t.a+=x.a;t.t+=x.t}
@@ -742,8 +819,8 @@ function saveMov(){
   if(d.origen){const falta=items.filter(i=>i.q>st(P[i.p])[d.origen]);
     if(falta.length){err.textContent='No alcanza el stock en '+LOC[d.origen]+':\n'+falta.map(i=>`${P[i.p]._l}: hay ${num(st(P[i.p])[d.origen])}, pides ${num(i.q)}`).join('\n');return}}
   const costos=f.tipo==='ingreso'&&d.motivo===COMPRA?f.lines.filter(l=>l.c>0):[];
-  const pedId=f.ped;
-  close();commitMov(d,items,pedId?'Pedido despachado: mercadería trasladada a la tienda':TIPOS[f.tipo]+' registrado',(costos.length||pedId)?b=>{costos.forEach(l=>addCosto(b,l.p,l.c,d.nota));if(pedId)b.update(doc(fs,'pedidos',pedId),{estado:'atendido',cerradoPor:ME.uid,cerradoNombre:ME.nombre||'',cerradoMs:Date.now()})}:null);
+  const pedId=f.ped;if(pedId)HPED=null;
+  close();commitMov(d,items,pedId?'Pedido despachado: mercadería trasladada a la tienda':TIPOS[f.tipo]+' registrado',(costos.length||pedId)?b=>{costos.forEach(l=>addCosto(b,l.p,l.c,d.nota));if(pedId)b.update(doc(fs,'pedidos',pedId),{despachado:items.map(i=>({p:i.p,q:i.q})),estado:'atendido',cerradoPor:ME.uid,cerradoNombre:ME.nombre||'',cerradoMs:Date.now()})}:null);
 }
 function sugerir(){
   const ls=active().filter(p=>+p.minT>0&&st(p).t<=+p.minT&&st(p).a>0).map(p=>({p:p.id,q:Math.max(1,Math.min(st(p).a,+p.minT*2-st(p).t))}));
@@ -962,13 +1039,17 @@ document.addEventListener('click',async e=>{
   else if(a==='zmas'||a==='zmenos'){setZoom(zoom+(a==='zmas'?0.1:-0.1))}
   else if(a==='salir'){close();signOut(auth)}
   else if(a==='close')close();
-  else if(a==='mov'&&b.dataset.t==='traslado'&&b.dataset.l==='a'&&PEDS.length){if(PEDS.length===1)pedDesp(PEDS[0].id);else elegirPed()}
+  else if(a==='mov'&&b.dataset.t==='traslado'&&b.dataset.l==='a'){elegirPed()}
   else if(a==='mov')openMov(b.dataset.t,null,b.dataset.l);
   else if(a==='trasl0'){close();openMov('traslado',null,'a')}
   else if(a==='sug')sugerir();
   else if(a==='addl')addLine();
   else if(a==='rml'){form.lines.splice(+b.dataset.i,1);drawLines()}
   else if(a==='savemov')saveMov();
+  else if(a==='faltcopy')copiarFalt();
+  else if(a==='hpcopy')copiarHP();
+  else if(a==='hprel'){HPED=null;render()}
+  else if(a==='faltrel'){FALT=null;render()}
   else if(a==='ped')openPed();
   else if(a==='pedsug')pedSug();
   else if(a==='saveped')savePed();
@@ -1010,6 +1091,10 @@ document.addEventListener('change',e=>{
   if(id==='fm'){costoVis();return}
   if(id==='ccat'){ccat=e.target.value;render();return}
   if(id==='pcat'){pcat=e.target.value;render();return}
+  if(id==='fdias'){fDias=e.target.value;render();return}
+  if(id==='hpdias'){hpDias=e.target.value;render();return}
+  if(id==='hpest'){hpEst=e.target.value;render();return}
+  if(id==='floc'){fLoc=e.target.value;render();return}
   if(id==='pmarca'){pmarca=e.target.value;render();return}
   if(e.target.dataset.ped){const p=P[e.target.dataset.ped];if(p){pedSel(p).sel=e.target.checked;render()}return}
   if(e.target.dataset.pq){const p=P[e.target.dataset.pq];if(p){pedSel(p).q=Math.max(1,Math.round(+e.target.value||1));}return}
