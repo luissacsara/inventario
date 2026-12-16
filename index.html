@@ -178,7 +178,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 14:30 categorías</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 14:45 subcategorías</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
@@ -253,6 +253,10 @@ const num=n=>(Math.round((+n||0)*100)/100).toLocaleString('es-PE');
 const fmtF=t=>t?new Date(t).toLocaleString('es-PE',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
 const nfmt=n=>`<span class="${n<0?'neg':''}">${num(n)}</span>`;
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3000)};
+const catTxt=p=>[p.categoria,p.sub].filter(Boolean).join(' › ');
+const matchCat=(p,v)=>!v||p.categoria===v||catTxt(p)===v;
+function catOpts(ps,sel){const m={};for(const p of ps){if(!p.categoria)continue;(m[p.categoria]=m[p.categoria]||new Set);if(p.sub)m[p.categoria].add(p.sub)}
+  return Object.keys(m).sort().map(c=>`<option value="${esc(c)}" ${c===sel?'selected':''}>${esc(c)} (todas)</option>`+[...m[c]].sort().map(sb=>{const v=c+' › '+sb;return `<option value="${esc(v)}" ${v===sel?'selected':''}>&nbsp;&nbsp;&nbsp;› ${esc(sb)}</option>`}).join('')).join('')}
 const label=p=>[p.nombre,p.presentacion,p.marca].filter(Boolean).join(' · ')+(p.codigo?' ['+p.codigo+']':'');
 const estado=t=>{$('#estado').textContent=t};
 $('#titulo').textContent='Inventario '+(window.NOMBRE_NEGOCIO||'');
@@ -477,9 +481,9 @@ function vAlm(){
   if(!ps.length)return acts+vacio();
   const ql=q.toLowerCase(),cats=[...new Set(ps.map(p=>p.categoria).filter(Boolean))].sort();
   const est=p=>{const a=st(p).a;return a<0?['t-r','Stock negativo']:+p.minA>0&&a<=+p.minA?['t-r','Comprar']:['t-ok','OK']};
-  const rows=ps.filter(p=>(!ql||label(p).toLowerCase().includes(ql))&&(!fcat||p.categoria===fcat)&&(!onlyLow||est(p)[1]!=='OK'));
+  const rows=ps.filter(p=>(!ql||label(p).toLowerCase().includes(ql))&&matchCat(p,fcat)&&(!onlyLow||est(p)[1]!=='OK'));
   return acts+`<div class="bar"><input type="search" id="q" placeholder="Buscar producto, marca o código" value="${esc(q)}" aria-label="Buscar">
-    <select id="fcat" aria-label="Categoría"><option value="">Todas las categorías</option>${cats.map(c=>`<option ${c===fcat?'selected':''}>${esc(c)}</option>`).join('')}</select>
+    <select id="fcat" aria-label="Categoría"><option value="">Todas las categorías</option>${catOpts(ps,fcat)}</select>
     <label class="chk"><input type="checkbox" id="low" ${onlyLow?'checked':''}> Solo por comprar</label>
     <button class="btn sm" data-a="csv">Copiar tabla</button></div>
   <div class="card scroll"><table class="stack"><thead><tr><th>Producto</th><th>Categoría</th><th class="num">Cantidad</th><th class="num">Mínimo</th><th>Estado</th></tr></thead><tbody>
@@ -509,9 +513,9 @@ function vCat(){
   const ps=active();
   if(!ps.length)return '<div class="card empty"><h3>El catálogo está vacío</h3><p>Agrega productos en el módulo Productos.</p></div>';
   const ql=cq.toLowerCase(),cats=[...new Set(ps.map(p=>p.categoria).filter(Boolean))].sort();
-  const rows=ps.filter(p=>(!ql||label(p).toLowerCase().includes(ql))&&(!ccat||p.categoria===ccat));
+  const rows=ps.filter(p=>(!ql||label(p).toLowerCase().includes(ql))&&matchCat(p,ccat));
   return `<div class="bar"><input type="search" id="cq" placeholder="Buscar en el catálogo" value="${esc(cq)}" aria-label="Buscar en el catálogo">
-   <select id="ccat" aria-label="Categoría"><option value="">Todas las categorías</option>${cats.map(c=>`<option ${c===ccat?'selected':''}>${esc(c)}</option>`).join('')}</select>
+   <select id="ccat" aria-label="Categoría"><option value="">Todas las categorías</option>${catOpts(ps,ccat)}</select>
    <label class="chk"><input type="checkbox" id="mcli" ${cliente?'checked':''}> Modo cliente</label></div>
    ${cliente?'<p class="hint" style="margin-top:0">Modo cliente: se ocultan los costos y el stock del almacén para mostrar la pantalla al cliente.</p>':''}
    <div class="cat">${rows.map(p=>{const s=st(p),pres=p.presentacion||'';
@@ -550,14 +554,14 @@ function vMov(){
 }
 function vProd(){
   const ql=pq.trim().toLowerCase(),qk=codKey(pq),cats=[...new Set(active().map(p=>p.categoria).filter(Boolean))].sort();
-  const rows=active().filter(p=>(!ql||label(p).toLowerCase().includes(ql)||(qk.length>=2&&codKey(p.codigo).includes(qk)))&&(!pcat||p.categoria===pcat));
+  const rows=active().filter(p=>(!ql||label(p).toLowerCase().includes(ql)||(qk.length>=2&&codKey(p.codigo).includes(qk)))&&matchCat(p,pcat));
   return `<div class="acts"><button class="btn pri" data-a="prod">Agregar producto</button><button class="btn" data-a="imp">Importar lista</button><button class="btn" data-a="imph">Importar historial de compras</button><button class="btn" data-a="impm">Importar mínimos y precios</button><button class="btn" data-a="impc">Importar categorías</button></div>
   <p class="hint" style="margin-top:0">Cada presentación es un producto aparte (por ejemplo: el mismo aceite en cuarto, galón y balde). Los mínimos activan las alertas de reposición y compra.</p>
   <div class="bar"><input type="search" id="pq" placeholder="Buscar por código, nombre o marca" value="${esc(pq)}" aria-label="Buscar producto">
-  <select id="pcat" aria-label="Categoría"><option value="">Todas las categorías</option>${cats.map(c=>`<option ${c===pcat?'selected':''}>${esc(c)}</option>`).join('')}</select>
+  <select id="pcat" aria-label="Categoría"><option value="">Todas las categorías</option>${catOpts(active(),pcat)}</select>
   <span class="hint" style="margin:0">${rows.length} de ${active().length}</span></div>
   <div class="card scroll"><table class="stack"><thead><tr><th>Producto</th><th>Presentación</th><th>Marca</th><th>Categoría</th><th class="num">Mín. almacén</th><th class="num">Mín. tienda</th><th></th></tr></thead><tbody>
-  ${rows.map(p=>`<tr><td class="pn"><b>${esc(p.nombre)}</b><small>${esc(p.codigo||'')}</small></td><td>${esc(p.presentacion||'')}</td><td>${esc(p.marca||'')}</td><td>${esc(p.categoria||'')}${p.obs?`<small style="display:block;color:#b45309">⚠ ${esc(p.obs)}</small>`:''}</td><td class="num">${num(p.minA)}</td><td class="num">${num(p.minT)}</td>
+  ${rows.map(p=>`<tr><td class="pn"><b>${esc(p.nombre)}</b><small>${esc(p.codigo||'')}</small></td><td>${esc(p.presentacion||'')}</td><td>${esc(p.marca||'')}</td><td>${esc(catTxt(p))}${p.obs?`<small style="display:block;color:#b45309">⚠ ${esc(p.obs)}</small>`:''}</td><td class="num">${num(p.minA)}</td><td class="num">${num(p.minT)}</td>
   <td><button class="btn sm" data-a="prod" data-k="${esc(p.id)}">Editar</button></td></tr>`).join('')||(pq||pcat?'<tr><td colspan="7" class="empty">No hay productos que coincidan.</td></tr>':'<tr><td colspan="7" class="empty">Aún no hay productos.</td></tr>')}
   </tbody></table></div>`;
 }
@@ -661,7 +665,8 @@ function openProd(id){
    <label class="f">Nombre<input id="pn" value="${esc(p.nombre||'')}" placeholder="Aceite 20W-50 mineral" maxlength="80"></label>
    <label class="f">Presentación<input id="pp" list="dlPres" value="${esc(p.presentacion||'')}" placeholder="Galón"></label>
    <label class="f">Marca<input id="pm" value="${esc(p.marca||'')}" maxlength="40"></label>
-   <label class="f">Categoría<input id="pc" list="dlCat" value="${esc(p.categoria||'')}"></label>
+   <label class="f">Categoría<input id="pc" list="dlCat" value="${esc(p.categoria||'')}" placeholder="Filtros"></label>
+   <label class="f">Subcategoría<input id="psub" list="dlSub" value="${esc(p.sub||'')}" placeholder="Aire" maxlength="60"></label>
    <label class="f">Código (opcional)<input id="pk" value="${esc(p.codigo||'')}" maxlength="30"></label>
    <label class="f">Stock mínimo en almacén<input id="pa" type="number" min="0" step="any" inputmode="decimal" value="${esc(p.minA??'')}"></label>
    <label class="f">Stock mínimo en tienda<input id="pt" type="number" min="0" step="any" inputmode="decimal" value="${esc(p.minT??'')}"></label>
@@ -672,7 +677,7 @@ function openProd(id){
    ${id&&costOK?`<p class="hint" style="margin-bottom:0">Últimas compras:</p><ol class="hist3">${ult3(id).map(x=>`<li>${esc(cCompra(x))} · ${esc(fCompra(x))}${x.prov?' · '+esc(x.prov):''}${x.o?' · '+esc(x.o):''}</li>`).join('')||'<li>Sin registros todavía</li>'}</ol>`:''}
    <p class="hint">Los precios de compra también se registran solos al hacer un Ingreso con motivo "${COMPRA}" y costo unitario.${id?'':' El stock se carga después con un Ingreso (o desde Importar lista).'}</p>
    <div class="fprev" style="margin-top:10px"><span id="fimg"></span><label class="btn" style="display:inline-flex;align-items:center">Elegir foto<input id="pfoto" type="file" accept="image/*" hidden></label><span class="hint" id="fmsg">${p.foto?'Este producto tiene foto. Elige otra para reemplazarla.':'Opcional: una foto del producto para el catálogo.'}</span></div>
-   <datalist id="dlPres">${PRES.map(v=>`<option value="${v}">`).join('')}</datalist><datalist id="dlCat">${CATS.map(v=>`<option value="${v}">`).join('')}</datalist>
+   <datalist id="dlPres">${PRES.map(v=>`<option value="${v}">`).join('')}</datalist><datalist id="dlCat">${[...new Set([...CATS,...active().map(x=>x.categoria).filter(Boolean)])].map(v=>`<option value="${esc(v)}">`).join('')}</datalist><datalist id="dlSub">${[...new Set(active().map(x=>x.sub).filter(Boolean))].sort().map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
    <div class="err" id="ferr"></div>
    <div class="mfoot">${id?`<button class="btn" data-a="delprod" data-k="${esc(id)}" style="margin-right:auto">Desactivar</button>`:''}<button class="btn" data-a="close">Cancelar</button><button class="btn pri" data-a="saveprod" data-k="${esc(id||'')}">Guardar</button></div>`);
   if(id&&p.foto){const c=FOTOS[id];if(c&&c.v===p.foto)pintarFoto($('#fimg'),c.img);
@@ -683,7 +688,7 @@ function saveProd(btn){
   const id=btn.dataset.k,n=$('#pn').value.trim();if(!n){$('#ferr').textContent='El nombre es obligatorio.';return}
   const cc=parseFloat($('#pcc').value);
   if($('#pcc').value!==''&&!(cc>0)){$('#ferr').textContent='El precio de compra debe ser mayor que cero.';return}
-  const d={nombre:n,presentacion:$('#pp').value.trim(),marca:$('#pm').value.trim(),categoria:$('#pc').value.trim(),codigo:$('#pk').value.trim(),minA:+$('#pa').value||0,minT:+$('#pt').value||0,pMenor:+$('#pvm').value||0,pMayor:+$('#pvy').value||0,activo:true};
+  const d={nombre:n,presentacion:$('#pp').value.trim(),marca:$('#pm').value.trim(),categoria:$('#pc').value.trim(),sub:$('#psub').value.trim(),codigo:$('#pk').value.trim(),minA:+$('#pa').value||0,minT:+$('#pt').value||0,pMenor:+$('#pvm').value||0,pMayor:+$('#pvy').value||0,activo:true};
   const b=writeBatch(fs),ref=id?doc(fs,'productos',id):doc(collection(fs,'productos'));
   if(fotoNueva){const v=String(Date.now());d.foto=v;b.set(doc(fs,'fotos',ref.id),{img:fotoNueva});FOTOS[ref.id]={v,img:fotoNueva}}
   if(id)b.update(ref,d);else b.set(ref,{...d,a:0,t:0,creado:Date.now()});
@@ -805,8 +810,8 @@ async function doImpM(btn){
 /* ---------- importar categorías y observaciones (código · categoría · observación) ---------- */
 function openImpC(){
   open(`<h2>Importar categorías</h2>
-  <p class="hint" style="margin-top:0">Pega las filas de la hoja <b>Para importar</b> del Excel de categorías: <b>Código · Categoría · Observación</b>. Una observación vacía borra la anterior; solo se actualizan los códigos que ya existen.</p>
-  <label class="f">Filas<textarea id="imt" placeholder="LF7205&#9;Filtro de aceite (sellado)&#9;"></textarea></label>
+  <p class="hint" style="margin-top:0">Pega las filas de la hoja <b>Para importar</b> del Excel de categorías: <b>Código · Categoría · Subcategoría · Observación</b>. Una observación vacía borra la anterior; solo se actualizan los códigos que ya existen.</p>
+  <label class="f">Filas<textarea id="imt" placeholder="LF7205&#9;Filtros&#9;Aceite (sellado)&#9;"></textarea></label>
   <div class="err" id="ferr"></div><div class="mfoot"><button class="btn" data-a="close">Cancelar</button><button class="btn pri" data-a="doimpc">Importar</button></div>`);
 }
 async function doImpC(btn){
@@ -816,8 +821,8 @@ async function doImpC(btn){
     const c=line.split('\t');const code=(c[0]||'').trim().toUpperCase().replace(/\s+/g,'');
     if(!code||/^C[ÓO]DIGO$/.test(code))continue;
     const id=idx[code];if(!id){noEsta.push(code);continue}
-    const cat=(c[1]||'').trim().slice(0,60),obs=(c[2]||'').trim().slice(0,200);
-    const d={obs};if(cat)d.categoria=cat;ups.push([id,d]);
+    const nuevo=c.length>=4,cat=(c[1]||'').trim().slice(0,60),sub=nuevo?(c[2]||'').trim().slice(0,60):'',obs=(c[nuevo?3:2]||'').trim().slice(0,200);
+    const d={obs};if(cat){d.categoria=cat;d.sub=sub}ups.push([id,d]);
   }
   if(!ups.length){$('#ferr').textContent=noEsta.length?'Ningún código coincide con tus productos.':'No hay filas para cargar.';return}
   btn.disabled=true;let hechos=0;
@@ -838,7 +843,7 @@ async function kardex(id){
     const r=`<tr><td style="white-space:nowrap">${esc(fmtF(m.fechaMs))}</td><td><span class="tag ${TCLS[m.tipo]||'t-n'}">${esc(TIPOS[m.tipo]||'')}</span><br><small class="hint">${esc([m.motivo,m.nota,m.porNombre].filter(Boolean).join(' · '))}</small></td><td class="num">${sg(da)}</td><td class="num">${nfmt(a)}</td><td class="num">${sg(dt)}</td><td class="num">${nfmt(t)}</td></tr>`;
     a-=da;t-=dt;return r});
   if(!$('#ov').classList.contains('on'))return;
-  open(`<h2>${esc(p.nombre)}</h2><p class="hint" style="margin-top:-6px">${esc([p.presentacion,p.marca,p.categoria].filter(Boolean).join(' · '))}</p>
+  open(`<h2>${esc(p.nombre)}</h2><p class="hint" style="margin-top:-6px">${esc([p.presentacion,p.marca,catTxt(p)].filter(Boolean).join(' · '))}</p>
    <div class="card scroll"><table><thead><tr><th>Fecha</th><th>Movimiento</th><th class="num">Almacén</th><th class="num">Saldo</th><th class="num">Tienda</th><th class="num">Saldo</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="6" class="empty">Sin movimientos todavía.</td></tr>'}</tbody></table></div>
    <div class="mfoot"><button class="btn" data-a="prod" data-k="${esc(id)}">Editar producto</button><button class="btn pri" data-a="close">Cerrar</button></div>`);
 }
@@ -882,7 +887,7 @@ document.addEventListener('click',async e=>{
   else if(a==='pedcopy'){const ls=pedMarcados();const t=['Pedido '+(window.NOMBRE_NEGOCIO||'')+' · '+new Date().toLocaleDateString('es-PE'),...ls.map(p=>`${p.nombre}${p.presentacion&&p.presentacion!=='Unidad'?' '+p.presentacion:''}${p.marca?' ('+p.marca+')':''}: ${pedSel(p).q}`)].join('\n');
     try{await navigator.clipboard.writeText(t);toast('Pedido copiado: pégalo en WhatsApp o en un correo')}catch(_){toast('Tu navegador no permitió copiar')}}
   else if(a==='pedllego'){const ls=pedMarcados().map(p=>({p:p.id,q:+pedSel(p).q||1,c:0}));if(ls.length){openMov('ingreso',ls,'a');toast('Revisa las cantidades que llegaron y el costo antes de guardar')}}
-  else if(a==='csv'){const t=[['Producto','Presentación','Marca','Categoría','Cantidad en almacén','Mínimo'].join('\t'),...active().map(p=>[p.nombre,p.presentacion,p.marca,p.categoria,st(p).a,+p.minA||0].join('\t'))].join('\n');
+  else if(a==='csv'){const t=[['Producto','Presentación','Marca','Categoría','Cantidad en almacén','Mínimo'].join('\t'),...active().map(p=>[p.nombre,p.presentacion,p.marca,catTxt(p),st(p).a,+p.minA||0].join('\t'))].join('\n');
     try{await navigator.clipboard.writeText(t);toast('Tabla copiada: pégala en Excel')}catch(_){toast('Tu navegador no permitió copiar')}}
 });
 document.addEventListener('keydown',e=>{
@@ -945,8 +950,8 @@ function asisContexto(q,hall){
   const nombrados=new Set((hall||codigosEn(q)).map(p=>p.id));
   const L=['ESTILO: habla como un compañero de trabajo amable y natural, en español de Perú, sin sonar a robot. Ve directo a la respuesta, sin repetir la pregunta ni saludar cada vez. Si la pregunta es corta, responde corto. Si algo no está claro, pregunta de vuelta en pocas palabras. Si la respuesta sería una lista larga (más de 10 productos), da el total y unos pocos ejemplos, y di que la lista completa se ve en Tienda o Almacén con el buscador. Para contar usa siempre el RESUMEN EXACTO. No puedes cambiar datos (categorías, precios, stock): si te lo piden, explica que eso se hace en Productos.','DICTADO: la pregunta puede venir de voz; la B y la V suenan igual (VLS es BLS), y también se confunden S/Z/C e I/Y. CÓDIGOS RECONOCIDOS EN LA PREGUNTA: '+((hall||codigosEn(q)).map(p=>p.codigo).join(', ')||'ninguno'),`HOY: ${new Date().toLocaleDateString('es-PE')}`,`USUARIO: ${ME?.nombre||''} (${ROLES[ME?.rol]||''})`,costOK?'COSTOS: visibles (las compras solo vienen en los productos que tocan la pregunta; si falta el costo de alguno, pide que pregunten por su código)':'COSTOS: no visibles para este usuario','PRODUCTOS (codigo|marca|categoria|presentacion|a|t|minA|minT|pu|pm|compras|obs):'];
   {const act=active(),cnt=f=>{const m={};for(const p of act){const k=f(p)||'(sin dato)';m[k]=(m[k]||0)+1}return Object.entries(m).sort((x,y)=>y[1]-x[1]).map(([k,v])=>k+': '+v).join(', ')};
-   L.splice(3,0,'RESUMEN EXACTO (usa estos números para contar, no cuentes tú las líneas): total productos: '+act.length,'por marca: '+cnt(p=>p.marca),'por categoría: '+cnt(p=>p.categoria),'por marca y categoría: '+cnt(p=>(p.marca||'(sin marca)')+' / '+(p.categoria||'(sin categoría)')),'por inicio de código: '+cnt(p=>(String(p.codigo||'').toUpperCase().match(/^[A-Z]+/)||[''])[0]),'faltan en almacén: '+act.filter(p=>+p.minA>0&&st(p).a<=+p.minA).length)}
-  for(const p of active()){const s=st(p);let l=`${p.codigo||p.nombre}|${p.marca||''}|${p.categoria||''}|${p.presentacion||''}|a=${num(s.a)}|t=${num(s.t)}`;
+   L.splice(3,0,'RESUMEN EXACTO (usa estos números para contar, no cuentes tú las líneas): total productos: '+act.length,'por marca: '+cnt(p=>p.marca),'por categoría: '+cnt(p=>p.categoria),'por categoría y subcategoría: '+cnt(p=>catTxt(p)),'por marca y subcategoría: '+cnt(p=>(p.marca||'(sin marca)')+' / '+(catTxt(p)||'(sin categoría)')),'por inicio de código: '+cnt(p=>(String(p.codigo||'').toUpperCase().match(/^[A-Z]+/)||[''])[0]),'faltan en almacén: '+act.filter(p=>+p.minA>0&&st(p).a<=+p.minA).length)}
+  for(const p of active()){const s=st(p);let l=`${p.codigo||p.nombre}|${p.marca||''}|${catTxt(p)}|${p.presentacion||''}|a=${num(s.a)}|t=${num(s.t)}`;
     if(+p.minA)l+=`|minA=${num(p.minA)}`;if(+p.minT)l+=`|minT=${num(p.minT)}`;if(+p.pMenor)l+=`|pu=${num(p.pMenor)}`;if(+p.pMayor)l+=`|pm=${num(p.pMayor)}`;
     if(p.nombre&&p.codigo&&p.nombre!==p.codigo)l+=`|nombre=${p.nombre}`;if(p.noPedir)l+='|no se pide';if(p.obs)l+=`|obs=${p.obs}`;
     if(costOK&&(nombrados.has(p.id)||(pideCosto&&!nombrados.size))){const u=ult3(p.id);if(u.length)l+='|compras: '+u.map(x=>`${cCompra(x)} ${fCompra(x)}${x.o?' ('+x.o+')':''}`).join('; ')}
