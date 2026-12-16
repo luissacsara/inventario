@@ -190,7 +190,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 15:30 catálogo</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 15:45 pedidos</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
@@ -224,6 +224,13 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 .msg.ia{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:4px}
 .msg.err{align-self:flex-start;background:var(--redbg);color:var(--red);font-size:16px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.badge.bped{background:#1f8a4c;color:#fff;box-shadow:0 0 0 2px #fff}
+a.btn{text-decoration:none;color:inherit}
+.pedav{padding:12px 16px;margin-bottom:12px;border-left:5px solid var(--ok);background:var(--okbg)}
+.pedl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:6px}
+.ped{padding:14px 16px;margin-bottom:14px}
+.pedh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.pedh small{display:block;color:var(--mut)}
 .bar.stk{position:sticky;top:0;z-index:6;background:var(--bg);padding:8px 0;margin-top:-8px}
 .catf{flex:1 1 100%;display:flex;flex-direction:column;gap:6px}
 .catf .chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
@@ -304,7 +311,7 @@ let fs;
 try{fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(_){fs=getFirestore(app)}
 
 /* ---------- estado ---------- */
-let ME=null,P={},H=[],U=[],LBL={};
+let ME=null,P={},H=[],U=[],LBL={},PEDS=[],pedErr=false,pedN0=-1;
 let view='inicio',q='',fcat='',onlyLow=false,hTipo='',hDias='7',form=null;
 let subs=[],hSub=null,meSub=null,started=false,loadedP=false;
 // Catálogo: costos (precios de compra), configuración y fotos
@@ -403,6 +410,10 @@ function startApp(){
   },e=>{clearTimeout(tm);estado('Sin permiso para leer los datos. Revisa las reglas de Firestore.')}));
   if(isAdmin())subs.push(onSnapshot(collection(fs,'usuarios'),s=>{U=s.docs.map(d=>({...d.data(),uid:d.id}));render()},()=>{}));
   subs.push(onSnapshot(doc(fs,'config','general'),s=>{const prev=!!CFG.costosEmpleados;CFG=s.exists()?s.data():{};if(!cSub||prev!==!!CFG.costosEmpleados)subCostos();render()},()=>subCostos()));
+  subs.push(onSnapshot(query(collection(fs,'pedidos'),where('estado','==','pendiente')),s=>{
+    PEDS=s.docs.map(d=>({...d.data(),id:d.id})).filter(x=>x.estado==='pendiente').sort((a,b)=>(+a.fechaMs||0)-(+b.fechaMs||0));pedErr=false;
+    if(pedN0>=0&&PEDS.length>pedN0&&view!=='tienda')toast('Llegó un pedido nuevo de la tienda');pedN0=PEDS.length;render()},
+    ()=>{pedErr=true;render()}));
   subHist();
 }
 // Precios de compra: los administradores siempre; los empleados solo si el administrador lo permite
@@ -422,6 +433,7 @@ function subHist(){
 
 /* ---------- vistas ---------- */
 const VW={inicio:['Inicio','Resumen del almacén y la tienda.'],
+  pedidos:['Almacén · Pedidos de tienda','Lo que la tienda pidió. Despacha para trasladar la mercadería del almacén a la tienda.'],
   porpedir:['Almacén · Por pedir','Productos del almacén que están en su mínimo o por debajo. Marca los que vas a pedir y arma el pedido.'],
   almacen:['Almacén','Cantidades en almacén, ingresos de mercadería, traslados a la tienda y salidas por mayor.'],
   tienda:['Tienda','Catálogo con precios, stock en tienda y el costo de las 3 últimas compras de cada producto.'],
@@ -431,16 +443,17 @@ const VW={inicio:['Inicio','Resumen del almacén y la tienda.'],
 function render(){
   if(!ME||!started)return;
   if(view==='equipo'&&!isAdmin())view='inicio';
-  document.querySelectorAll('#navbar a').forEach(a=>a.classList.toggle('on',a.dataset.v===view||(view==='porpedir'&&a.dataset.v==='almacen')));
+  document.querySelectorAll('#navbar a').forEach(a=>a.classList.toggle('on',a.dataset.v===view||((view==='porpedir'||view==='pedidos')&&a.dataset.v==='almacen')||(view==='pedtienda'&&a.dataset.v==='tienda')));
   const pend=U.filter(u=>u.rol==='pendiente').length;
   const nPed=faltan().filter(p=>!p.noPedir).length;
-  $('#navAlm').innerHTML='Almacén'+(nPed?`<span class="badge" title="Productos por pedir">${nPed}</span>`:'');
+  $('#navAlm').innerHTML='Almacén'+(PEDS.length?`<span class="badge bped" title="Pedidos de la tienda">${PEDS.length}</span>`:'')+(nPed?`<span class="badge" title="Productos por pedir">${nPed}</span>`:'');
   $('#navEq').innerHTML='Equipo'+(pend?`<span class="badge">${pend}</span>`:'');
   $('#pgt').textContent=VW[view][0];$('#pgd').textContent=VW[view][1];
   const m=$('#main');
   if(!loadedP){m.innerHTML='<div class="empty">Cargando inventario…</div>';return}
   if(view==='tienda'){m.innerHTML=vTienda();cargarFotos();centrarChips();return}
   if(view==='porpedir'){m.innerHTML=vPedir();return}
+  if(view==='pedidos'){m.innerHTML=vPedidos();return}
   m.innerHTML=view==='almacen'?vAlm():view==='movimientos'?vMov():view==='productos'?vProd():view==='equipo'?vEq():vInicio();centrarChips();
 }
 function centrarChips(){for(const o of document.querySelectorAll('.catf button.on')){const r=o.parentElement;r.scrollLeft=Math.max(0,o.offsetLeft-r.offsetLeft-r.clientWidth/2+o.offsetWidth/2)}}
@@ -474,6 +487,55 @@ const sugerido=p=>Math.max(1,Math.ceil(+p.minA*2-st(p).a));
 let PED={},pmarca='',verNo=false;
 const pedSel=p=>PED[p.id]||(PED[p.id]={sel:false,q:sugerido(p)});
 const subAlm=()=>{const n=faltan().filter(p=>!p.noPedir).length;return `<div class="subtabs" role="tablist"><a href="#almacen" role="tab" class="${view==='almacen'?'on':''}">Stock del almacén</a><a href="#porpedir" role="tab" class="${view==='porpedir'?'on':''}">Por pedir${n?` <span class="badge">${n}</span>`:''}</a></div>`};
+function vPedidos(){
+  const back='<div class="acts"><a class="btn" href="#almacen">← Volver al almacén</a></div>';
+  if(pedErr)return back+'<div class="card empty"><h3>Falta activar los pedidos</h3><p>Hay que actualizar las reglas de Firestore (agregar la parte de <b>pedidos</b>). Pídele a Claude las reglas nuevas.</p></div>';
+  if(!PEDS.length)return back+'<div class="card empty"><h3>No hay pedidos pendientes</h3><p>Cuando la tienda pida mercadería con "Pedir al almacén", aparecerá aquí.</p></div>';
+  return back+PEDS.map(x=>`<div class="card ped"><div class="pedh"><div><b>Pedido de ${esc(x.porNombre||'tienda')}</b><small>${esc(fCorta(x.fechaMs))}${x.nota?' · '+esc(x.nota):''}</small></div>
+   <div class="acts" style="margin:0"><button class="btn pri" data-a="peddesp" data-k="${esc(x.id)}">Despachar</button><button class="btn" data-a="pedcancel" data-k="${esc(x.id)}">Cancelar</button></div></div>
+   <table class="lines"><thead><tr><th>Producto</th><th class="num">Pide</th><th class="num">Hay en almacén</th></tr></thead><tbody>
+   ${(x.items||[]).map(i=>{const pr=P[i.p],a=pr?st(pr).a:0;return `<tr><td>${pr?ctag(pr)+' ':''}${esc(pr?._l||i.n||'?')}</td><td class="num"><b>${num(i.q)}</b></td><td class="num"><span class="tag ${a>=i.q?'t-ok':'t-r'}">${num(a)}</span></td></tr>`}).join('')}
+   </tbody></table></div>`).join('');
+}
+function openPed(){
+  if(!active().length){toast('Primero agrega productos');return}
+  form={tipo:'pedido',lines:[]};
+  open(`<h2>Pedir al almacén</h2>
+   <p class="hint" style="margin-top:0">Cuenta lo que falta en la tienda y anota cuánto necesitas. El almacén recibe el pedido y lo despacha; el stock se mueve recién cuando lo despachan.</p>
+   <div class="grid"><label class="f">Nota (opcional)<input id="fn" maxlength="140" placeholder="Ej.: urgente para el sábado"></label></div>
+   <datalist id="dlP">${active().map(p=>`<option value="${esc(p._l)}">`).join('')}</datalist>
+   <div class="addl"><label class="f">Producto<input id="lp" list="dlP" placeholder="Escribe código o nombre" autocomplete="off"></label>
+   <label class="f">Cantidad<input id="lq" type="number" inputmode="decimal" min="0" step="any"></label>
+   <button class="btn" data-a="addl">Agregar</button></div>
+   <div class="acts" style="margin:6px 0 0"><button class="btn sm" data-a="pedsug">Agregar sugeridos según mínimos de tienda</button></div>
+   <div id="lines"></div><div class="err" id="ferr"></div>
+   <div class="mfoot"><button class="btn" data-a="close">Cancelar</button><button class="btn pri" data-a="saveped">Enviar pedido</button></div>`);
+  drawLines();
+}
+function pedSug(){
+  const ls=active().filter(p=>+p.minT>0&&st(p).t<=+p.minT).map(p=>({p:p.id,q:Math.max(1,+p.minT*2-Math.max(0,st(p).t)),c:0}));
+  let n=0;for(const l of ls)if(!form.lines.find(x=>x.p===l.p)){form.lines.push(l);n++}
+  drawLines();toast(n?`${n} productos agregados: revisa las cantidades`:'Según el sistema no falta nada en tienda');
+}
+function savePed(){
+  const f=form,err=$('#ferr');if(!f.lines.length){err.textContent='Agrega al menos un producto.';return}
+  const ref=doc(collection(fs,'pedidos'));
+  setDoc(ref,{estado:'pendiente',items:f.lines.map(l=>({p:l.p,q:l.q,n:P[l.p]?label(P[l.p]):''})),nota:$('#fn').value.trim(),por:ME.uid,porNombre:ME.nombre||'',fechaMs:Date.now()})
+   .catch(e=>toast(e?.code==='permission-denied'?'No se envió: falta actualizar las reglas de Firestore.':'No se envió el pedido. Revisa tu conexión.'));
+  close();toast(navigator.onLine?'Pedido enviado al almacén':'Pedido guardado: se enviará al reconectar');
+}
+function pedDesp(id){
+  const x=PEDS.find(y=>y.id===id);if(!x)return;
+  const ls=[],faltan=[];
+  for(const i of (x.items||[])){const pr=P[i.p];if(!pr)continue;const a=Math.max(0,st(pr).a),q=Math.min(i.q,a);if(q<i.q)faltan.push(pr._l);if(q>0)ls.push({p:i.p,q,c:0})}
+  if(!ls.length){toast('No hay stock en almacén para despachar este pedido');return}
+  openMov('traslado',ls,'a');form.ped=id;$('#fn').value=('Pedido de '+(x.porNombre||'tienda')+(x.nota?': '+x.nota:'')).slice(0,140);
+  if(faltan.length)$('#ferr').textContent='No alcanza el stock para todo; se ajustó la cantidad de: '+faltan.join(', ');
+}
+function pedCancel(id,b){
+  if(b&&!b.dataset.ok){b.dataset.ok='1';b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent='Cancelar'}},4000);return}
+  updateDoc(doc(fs,'pedidos',id),{estado:'cancelado',cerradoPor:ME.uid,cerradoNombre:ME.nombre||'',cerradoMs:Date.now()}).then(()=>toast('Pedido cancelado')).catch(()=>toast('No se pudo cancelar'));
+}
 function vPedir(){return `<div class="acts"><a class="btn" href="#almacen">← Volver al almacén</a></div>`+vPedir0()}
 function vPedir0(){
   const todos=faltan(),marcas=[...new Set(todos.map(p=>p.marca).filter(Boolean))].sort();
@@ -507,7 +569,8 @@ function vAlm(){
    <button class="btn" data-a="mov" data-t="traslado" data-l="a">Trasladar a tienda</button>
    <button class="btn" data-a="mov" data-t="salida" data-l="a">Salida por mayor</button>
    <button class="btn" data-a="mov" data-t="ajuste" data-l="a">Ajuste por conteo</button>
-   <a class="btn btnped" href="#porpedir">Por pedir${nPed?` <span class="badge">${nPed}</span>`:''}</a></div>`;
+   <a class="btn btnped" href="#porpedir">Por pedir${nPed?` <span class="badge">${nPed}</span>`:''}</a>
+   <a class="btn btnped" href="#pedidos">Pedidos de tienda${PEDS.length?` <span class="badge">${PEDS.length}</span>`:''}</a></div>`;
   if(!ps.length)return acts+vacio();
   const ql=q.toLowerCase(),cats=[...new Set(ps.map(p=>p.categoria).filter(Boolean))].sort();
   const est=p=>{const a=st(p).a;return a<0?['t-r','Stock negativo']:+p.minA>0&&a<=+p.minA?['t-r','Comprar']:['t-ok','OK']};
@@ -536,8 +599,9 @@ function bloqueCostos(p){
 function vTienda(){
   return `<div class="acts">
    <button class="btn pri" data-a="mov" data-t="salida" data-l="t">Registrar venta o salida</button>
-   <button class="btn" data-a="sug">Pedir reposición al almacén</button>
-   <button class="btn" data-a="mov" data-t="ajuste" data-l="t">Ajuste por conteo</button></div>`+vCat();
+   <button class="btn" data-a="ped">Pedir al almacén</button>
+   <button class="btn" data-a="mov" data-t="ajuste" data-l="t">Ajuste por conteo</button></div>`+(pedErr?'<p class="err">Los pedidos todavía no están activados: falta actualizar las reglas de Firestore.</p>':'')
+   +(PEDS.length?`<div class="card pedav"><b>${PEDS.length===1?'1 pedido':PEDS.length+' pedidos'} esperando al almacén</b>${PEDS.map(x=>`<div class="pedl"><span>${esc(fCorta(x.fechaMs))} · ${esc(x.porNombre||'')} · ${(x.items||[]).length} producto${(x.items||[]).length===1?'':'s'}</span>${x.por===ME.uid||isAdmin()?`<button class="btn sm" data-a="pedcancel" data-k="${esc(x.id)}">Cancelar</button>`:''}</div>`).join('')}</div>`:'')+vCat();
 }
 function vCat(){
   const ps=active();
@@ -634,7 +698,7 @@ function openMov(tipo,lines,loc){
 }
 const esCompra=()=>costOK&&form?.tipo==='ingreso'&&$('#fm')?.value===COMPRA;
 function costoVis(){const c=document.querySelector('.cfld');if(c)c.hidden=!esCompra();document.querySelector('.addl')?.classList.toggle('c4',esCompra());drawLines()}
-const locNow=()=>form.tipo==='traslado'||form.tipo==='salida'?L($('#fo').value):form.tipo==='ingreso'?L($('#fd').value):L($('#fu').value);
+const locNow=()=>form.tipo==='pedido'?'a':form.tipo==='traslado'||form.tipo==='salida'?L($('#fo').value):form.tipo==='ingreso'?L($('#fd').value):L($('#fu').value);
 function drawLines(){
   if(!form)return;const k=locNow();
   $('#lines').innerHTML=form.lines.length?`<table class="lines"><thead><tr><th>Producto</th><th class="num">${form.tipo==='ajuste'?'Sistema':'Disp. '+LOC[k]}</th><th class="num">${form.tipo==='ajuste'?'Contado':'Cantidad'}</th>${esCompra()?'<th class="num">Costo unit.</th>':''}<th></th></tr></thead><tbody>
@@ -673,7 +737,8 @@ function saveMov(){
   if(d.origen){const falta=items.filter(i=>i.q>st(P[i.p])[d.origen]);
     if(falta.length){err.textContent='No alcanza el stock en '+LOC[d.origen]+':\n'+falta.map(i=>`${P[i.p]._l}: hay ${num(st(P[i.p])[d.origen])}, pides ${num(i.q)}`).join('\n');return}}
   const costos=f.tipo==='ingreso'&&d.motivo===COMPRA?f.lines.filter(l=>l.c>0):[];
-  close();commitMov(d,items,TIPOS[f.tipo]+' registrado',costos.length?b=>costos.forEach(l=>addCosto(b,l.p,l.c,d.nota)):null);
+  const pedId=f.ped;
+  close();commitMov(d,items,pedId?'Pedido despachado: mercadería trasladada a la tienda':TIPOS[f.tipo]+' registrado',(costos.length||pedId)?b=>{costos.forEach(l=>addCosto(b,l.p,l.c,d.nota));if(pedId)b.update(doc(fs,'pedidos',pedId),{estado:'atendido',cerradoPor:ME.uid,cerradoNombre:ME.nombre||'',cerradoMs:Date.now()})}:null);
 }
 function sugerir(){
   const ls=active().filter(p=>+p.minT>0&&st(p).t<=+p.minT&&st(p).a>0).map(p=>({p:p.id,q:Math.max(1,Math.min(st(p).a,+p.minT*2-st(p).t))}));
@@ -897,6 +962,11 @@ document.addEventListener('click',async e=>{
   else if(a==='addl')addLine();
   else if(a==='rml'){form.lines.splice(+b.dataset.i,1);drawLines()}
   else if(a==='savemov')saveMov();
+  else if(a==='ped')openPed();
+  else if(a==='pedsug')pedSug();
+  else if(a==='saveped')savePed();
+  else if(a==='peddesp')pedDesp(b.dataset.k);
+  else if(a==='pedcancel')pedCancel(b.dataset.k,b);
   else if(a==='prod')openProd(k);
   else if(a==='saveprod')saveProd(b);
   else if(a==='delprod')confirmBox('Desactivar producto','Dejará de aparecer en el stock y en los formularios. Su historial se conserva.','dodelprod',k);
