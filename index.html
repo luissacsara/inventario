@@ -178,7 +178,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 10:05 rápido</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 10:30 voz</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
@@ -898,11 +898,20 @@ function asisAbrir(){$('#asis').hidden=false;$('#asisBtn').hidden=true;$('#asisV
   setTimeout(()=>$('#asisIn').focus(),50)}
 function asisCerrar(){$('#asis').hidden=true;$('#asisBtn').hidden=!window.ASISTENTE_URL;try{speechSynthesis.cancel()}catch(_){}if(reco)try{reco.stop()}catch(_){}}
 // Inventario que esta persona puede ver, en texto compacto (los costos solo si tiene permiso)
-function asisContexto(q){
-  const nz=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const qn=nz(q);
+// Códigos dichos por voz: el dictado confunde B/V, S/Z/C, I/Y y escribe letras como palabras ("be ele ese 54").
+const LETRAS={A:'A',BE:'B',VE:'B',UVE:'B',CE:'C',DE:'D',E:'E',EFE:'F',GE:'G',HACHE:'H',I:'I',JOTA:'J',KA:'K',ELE:'L',EME:'M',ENE:'N',O:'O',PE:'P',CU:'Q',ERE:'R',ERRE:'R',ESE:'S',TE:'T',U:'U',EQUIS:'X',YE:'Y',ZETA:'Z',SETA:'Z'};
+const codKey=x=>String(x||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]/g,'').replace(/V/g,'B').replace(/[ZC]/g,'S').replace(/Y/g,'I').replace(/W/g,'U');
+function codigosEn(q){
+  const up=String(q||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const deletreado=up.split(/[^A-Z0-9]+/).map(w=>LETRAS[w]&&w.length>1?LETRAS[w]:w).join('');
+  const textos=[codKey(up),codKey(deletreado)];
+  let hall=active().filter(p=>{const k=codKey(p.codigo);return k.length>=3&&/[0-9]/.test(k)&&textos.some(t=>t.includes(k))});
+  hall=hall.filter(p=>!hall.some(o=>o!==p&&codKey(o.codigo).length>codKey(p.codigo).length&&codKey(o.codigo).includes(codKey(p.codigo))));
+  return hall.slice(0,15)}
+function asisContexto(q,hall){
   const pideCosto=/cost|compr|precio|pag|subi|baj|caro|barat/i.test(q||'');
-  const nombrados=new Set(active().filter(p=>{const c=nz(p.codigo);return c.length>=3&&qn.includes(c)}).map(p=>p.id));
-  const L=[`HOY: ${new Date().toLocaleDateString('es-PE')}`,`USUARIO: ${ME?.nombre||''} (${ROLES[ME?.rol]||''})`,costOK?'COSTOS: visibles (las compras solo vienen en los productos que tocan la pregunta; si falta el costo de alguno, pide que pregunten por su código)':'COSTOS: no visibles para este usuario','PRODUCTOS (codigo|marca|presentacion|a|t|minA|minT|pu|pm|compras|obs):'];
+  const nombrados=new Set((hall||codigosEn(q)).map(p=>p.id));
+  const L=['ESTILO: habla como un compañero de trabajo amable y natural, en español de Perú, sin sonar a robot. Ve directo a la respuesta, sin repetir la pregunta ni saludar cada vez. Si la pregunta es corta, responde corto. Si algo no está claro, pregunta de vuelta en pocas palabras.','DICTADO: la pregunta puede venir de voz; la B y la V suenan igual (VLS es BLS), y también se confunden S/Z/C e I/Y. CÓDIGOS RECONOCIDOS EN LA PREGUNTA: '+((hall||codigosEn(q)).map(p=>p.codigo).join(', ')||'ninguno'),`HOY: ${new Date().toLocaleDateString('es-PE')}`,`USUARIO: ${ME?.nombre||''} (${ROLES[ME?.rol]||''})`,costOK?'COSTOS: visibles (las compras solo vienen en los productos que tocan la pregunta; si falta el costo de alguno, pide que pregunten por su código)':'COSTOS: no visibles para este usuario','PRODUCTOS (codigo|marca|presentacion|a|t|minA|minT|pu|pm|compras|obs):'];
   for(const p of active()){const s=st(p);let l=`${p.codigo||p.nombre}|${p.marca||''}|${p.presentacion||''}|a=${num(s.a)}|t=${num(s.t)}`;
     if(+p.minA)l+=`|minA=${num(p.minA)}`;if(+p.minT)l+=`|minT=${num(p.minT)}`;if(+p.pMenor)l+=`|pu=${num(p.pMenor)}`;if(+p.pMayor)l+=`|pm=${num(p.pMayor)}`;
     if(p.nombre&&p.codigo&&p.nombre!==p.codigo)l+=`|nombre=${p.nombre}`;if(p.noPedir)l+='|no se pide';
@@ -913,10 +922,10 @@ function asisContexto(q){
 function asisHablar(t){if(!asisVoz||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/[*_#|]/g,' '));u.lang='es-PE';const v=speechSynthesis.getVoices().find(v=>/^es/i.test(v.lang));if(v)u.voice=v;u.rate=1;speechSynthesis.speak(u)}catch(_){}}
 async function asisPreguntar(q){
   q=String(q||'').trim();if(!q||asisOcupado)return;asisOcupado=true;$('#asisIn').value='';$('#asisSend').disabled=true;
-  asisMsg(q,'yo');const esp=asisMsg('Buscando…','ia');
+  const hall=codigosEn(q);asisMsg(q+(hall.length?'  → '+hall.map(p=>p.codigo).join(', '):''),'yo');const esp=asisMsg('Buscando…','ia');
   try{
     const tok=await auth.currentUser.getIdToken();
-    const r=await fetch(window.ASISTENTE_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({pregunta:q,contexto:asisContexto(q),historial:asisHist})});
+    const r=await fetch(window.ASISTENTE_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({pregunta:q,contexto:asisContexto(q,hall),historial:asisHist})});
     const d=await r.json().catch(()=>({}));
     if(!r.ok||!d.respuesta)throw new Error(d.error||'No pude responder ahora. Inténtalo en un momento.');
     esp.textContent=d.respuesta;asisHist.push({rol:'usuario',texto:q},{rol:'asistente',texto:d.respuesta});asisHist=asisHist.slice(-6);asisHablar(d.respuesta);
