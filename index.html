@@ -178,7 +178,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 11:00 buscador</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 14:30 categorías</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
@@ -551,13 +551,13 @@ function vMov(){
 function vProd(){
   const ql=pq.trim().toLowerCase(),qk=codKey(pq),cats=[...new Set(active().map(p=>p.categoria).filter(Boolean))].sort();
   const rows=active().filter(p=>(!ql||label(p).toLowerCase().includes(ql)||(qk.length>=2&&codKey(p.codigo).includes(qk)))&&(!pcat||p.categoria===pcat));
-  return `<div class="acts"><button class="btn pri" data-a="prod">Agregar producto</button><button class="btn" data-a="imp">Importar lista</button><button class="btn" data-a="imph">Importar historial de compras</button><button class="btn" data-a="impm">Importar mínimos y precios</button></div>
+  return `<div class="acts"><button class="btn pri" data-a="prod">Agregar producto</button><button class="btn" data-a="imp">Importar lista</button><button class="btn" data-a="imph">Importar historial de compras</button><button class="btn" data-a="impm">Importar mínimos y precios</button><button class="btn" data-a="impc">Importar categorías</button></div>
   <p class="hint" style="margin-top:0">Cada presentación es un producto aparte (por ejemplo: el mismo aceite en cuarto, galón y balde). Los mínimos activan las alertas de reposición y compra.</p>
   <div class="bar"><input type="search" id="pq" placeholder="Buscar por código, nombre o marca" value="${esc(pq)}" aria-label="Buscar producto">
   <select id="pcat" aria-label="Categoría"><option value="">Todas las categorías</option>${cats.map(c=>`<option ${c===pcat?'selected':''}>${esc(c)}</option>`).join('')}</select>
   <span class="hint" style="margin:0">${rows.length} de ${active().length}</span></div>
   <div class="card scroll"><table class="stack"><thead><tr><th>Producto</th><th>Presentación</th><th>Marca</th><th>Categoría</th><th class="num">Mín. almacén</th><th class="num">Mín. tienda</th><th></th></tr></thead><tbody>
-  ${rows.map(p=>`<tr><td class="pn"><b>${esc(p.nombre)}</b><small>${esc(p.codigo||'')}</small></td><td>${esc(p.presentacion||'')}</td><td>${esc(p.marca||'')}</td><td>${esc(p.categoria||'')}</td><td class="num">${num(p.minA)}</td><td class="num">${num(p.minT)}</td>
+  ${rows.map(p=>`<tr><td class="pn"><b>${esc(p.nombre)}</b><small>${esc(p.codigo||'')}</small></td><td>${esc(p.presentacion||'')}</td><td>${esc(p.marca||'')}</td><td>${esc(p.categoria||'')}${p.obs?`<small style="display:block;color:#b45309">⚠ ${esc(p.obs)}</small>`:''}</td><td class="num">${num(p.minA)}</td><td class="num">${num(p.minT)}</td>
   <td><button class="btn sm" data-a="prod" data-k="${esc(p.id)}">Editar</button></td></tr>`).join('')||(pq||pcat?'<tr><td colspan="7" class="empty">No hay productos que coincidan.</td></tr>':'<tr><td colspan="7" class="empty">Aún no hay productos.</td></tr>')}
   </tbody></table></div>`;
 }
@@ -802,6 +802,30 @@ async function doImpM(btn){
   }catch(e){btn.disabled=false;$('#ferr').textContent=hechos?`Se guardaron ${hechos}. Vuelve a importar: repetir no hace daño.`:'No se pudo guardar. Revisa tu conexión.'}
 }
 
+/* ---------- importar categorías y observaciones (código · categoría · observación) ---------- */
+function openImpC(){
+  open(`<h2>Importar categorías</h2>
+  <p class="hint" style="margin-top:0">Pega las filas de la hoja <b>Para importar</b> del Excel de categorías: <b>Código · Categoría · Observación</b>. Una observación vacía borra la anterior; solo se actualizan los códigos que ya existen.</p>
+  <label class="f">Filas<textarea id="imt" placeholder="LF7205&#9;Filtro de aceite (sellado)&#9;"></textarea></label>
+  <div class="err" id="ferr"></div><div class="mfoot"><button class="btn" data-a="close">Cancelar</button><button class="btn pri" data-a="doimpc">Importar</button></div>`);
+}
+async function doImpC(btn){
+  const idx={};for(const p of Object.values(P))for(const k of [p.codigo,p.nombre])if(k)idx[String(k).toUpperCase().replace(/\s+/g,'')]=p.id;
+  const ups=[],noEsta=[];
+  for(const line of $('#imt').value.split(/\r?\n/)){
+    const c=line.split('\t');const code=(c[0]||'').trim().toUpperCase().replace(/\s+/g,'');
+    if(!code||/^C[ÓO]DIGO$/.test(code))continue;
+    const id=idx[code];if(!id){noEsta.push(code);continue}
+    const cat=(c[1]||'').trim().slice(0,60),obs=(c[2]||'').trim().slice(0,200);
+    const d={obs};if(cat)d.categoria=cat;ups.push([id,d]);
+  }
+  if(!ups.length){$('#ferr').textContent=noEsta.length?'Ningún código coincide con tus productos.':'No hay filas para cargar.';return}
+  btn.disabled=true;let hechos=0;
+  try{for(let i=0;i<ups.length;i+=400){const b=writeBatch(fs);for(const [id,d] of ups.slice(i,i+400))b.update(doc(fs,'productos',id),d);await b.commit();hechos=Math.min(i+400,ups.length)}
+    close();toast(`${ups.length} productos con categoría`+(noEsta.length?` · no encontrados: ${noEsta.slice(0,8).join(', ')}${noEsta.length>8?'…':''}`:''));
+  }catch(e){btn.disabled=false;$('#ferr').textContent=hechos?`Se guardaron ${hechos}. Vuelve a importar: repetir no hace daño.`:'No se pudo guardar. Revisa tu conexión.'}
+}
+
 async function kardex(id){
   const p=P[id];if(!p)return;
   open(`<h2>${esc(p.nombre)}</h2><p class="hint">Cargando movimientos…</p>`);
@@ -848,6 +872,8 @@ document.addEventListener('click',async e=>{
   else if(a==='imph')openImpH();
   else if(a==='impm')openImpM();
   else if(a==='doimpm')doImpM(b);
+  else if(a==='impc')openImpC();
+  else if(a==='doimpc')doImpC(b);
   else if(a==='doimph')doImpH(b);
   else if(a==='del')confirmBox('Anular movimiento','Se borrará este movimiento y el stock volverá a como estaba antes de él. No se puede deshacer.','dodel',k);
   else if(a==='dodel')anular(k);
@@ -922,7 +948,7 @@ function asisContexto(q,hall){
    L.splice(3,0,'RESUMEN EXACTO (usa estos números para contar, no cuentes tú las líneas): total productos: '+act.length,'por marca: '+cnt(p=>p.marca),'por categoría: '+cnt(p=>p.categoria),'por marca y categoría: '+cnt(p=>(p.marca||'(sin marca)')+' / '+(p.categoria||'(sin categoría)')),'por inicio de código: '+cnt(p=>(String(p.codigo||'').toUpperCase().match(/^[A-Z]+/)||[''])[0]),'faltan en almacén: '+act.filter(p=>+p.minA>0&&st(p).a<=+p.minA).length)}
   for(const p of active()){const s=st(p);let l=`${p.codigo||p.nombre}|${p.marca||''}|${p.categoria||''}|${p.presentacion||''}|a=${num(s.a)}|t=${num(s.t)}`;
     if(+p.minA)l+=`|minA=${num(p.minA)}`;if(+p.minT)l+=`|minT=${num(p.minT)}`;if(+p.pMenor)l+=`|pu=${num(p.pMenor)}`;if(+p.pMayor)l+=`|pm=${num(p.pMayor)}`;
-    if(p.nombre&&p.codigo&&p.nombre!==p.codigo)l+=`|nombre=${p.nombre}`;if(p.noPedir)l+='|no se pide';
+    if(p.nombre&&p.codigo&&p.nombre!==p.codigo)l+=`|nombre=${p.nombre}`;if(p.noPedir)l+='|no se pide';if(p.obs)l+=`|obs=${p.obs}`;
     if(costOK&&(nombrados.has(p.id)||(pideCosto&&!nombrados.size))){const u=ult3(p.id);if(u.length)l+='|compras: '+u.map(x=>`${cCompra(x)} ${fCompra(x)}${x.o?' ('+x.o+')':''}`).join('; ')}
     L.push(l)}
   const mv=H.slice(0,20);if(mv.length){L.push('MOVIMIENTOS RECIENTES:');for(const m of mv)L.push(`${fCorta(m.fechaMs)} ${TIPOS[m.tipo]||m.tipo} ${ruta(m)}: ${(m.items||[]).map(i=>(P[i.p]?.codigo||P[i.p]?.nombre||i.n||'?')+' x'+num(i.q)).join(', ')}${m.porNombre?' ('+m.porNombre+')':''}`)}
