@@ -47,6 +47,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--red);outline-offset
 #navbar a.on{background:var(--red);color:#fff}
 .me{border-top:1px solid rgba(255,255,255,.12);padding:12px 10px 0;display:grid;gap:8px;font-size:14px;color:#b9bbbf}
 .me .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.25)}
+.zoom{display:flex;align-items:center;gap:6px}.zoom .btn{min-width:48px;font-size:17px;font-weight:700}.zoom span{min-width:44px;text-align:center;font-weight:600;color:#fff}
 .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:#fff;color:var(--red);font-size:12px;text-align:center;margin-left:6px}
 .pg{background:var(--band);color:#fff;padding:24px max(3vw,16px)}
 .pg .in{max-width:1240px;margin:0 auto}
@@ -71,7 +72,7 @@ main{max-width:1240px;margin:0 auto;padding:20px max(3vw,16px) 60px}
   .brand{padding:0 4px}.brand b{font-size:22px}.brand small{display:none}
   #navbar{flex-direction:row;flex:1 1 100%;order:3;overflow-x:auto;gap:4px}
   #navbar a{flex:none;min-height:40px}.grp{display:none}
-  .me{margin-left:auto;border:0;padding:0;display:flex;align-items:center}.me span{display:none}
+  .me{margin-left:auto;border:0;padding:0;display:flex;align-items:center;gap:8px}.me #meName{display:none}.zoom .btn{min-width:40px;min-height:40px}
 }
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .btn{min-height:44px;padding:8px 16px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-weight:600}
@@ -177,7 +178,9 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
     <a href="#productos" data-v="productos">Productos</a>
     <a href="#equipo" data-v="equipo" id="navEq" hidden>Equipo</a>
   </nav>
-  <div class="me" id="mebox" hidden><span id="meName"></span><button class="btn sm" data-a="salir">Salir</button></div>
+  <div class="me" id="mebox" hidden>
+    <div class="zoom" role="group" aria-label="Tamaño de letra"><button class="btn sm" data-a="zmenos" aria-label="Letra más pequeña">A−</button><span id="zval">100%</span><button class="btn sm" data-a="zmas" aria-label="Letra más grande">A+</button></div>
+    <span id="meName"></span><button class="btn sm" data-a="salir">Salir</button></div>
 </aside>
 <div class="content">
 <header class="pg"><div class="in"><h1 id="pgt">Inventario</h1><p id="pgd"></p><div id="estado">Cargando…</div></div></header>
@@ -230,7 +233,7 @@ let subs=[],hSub=null,meSub=null,started=false,loadedP=false;
 // Catálogo: costos (precios de compra), configuración y fotos
 let C={},CFG={},costOK=false,cSub=null,FOTOS={},fotoObs=null,cq='',ccat='';
 let cliente=false;try{cliente=localStorage.getItem('modoCliente')==='1'}catch(_){}
-const sol=n=>{n=+n||0;return 'S/ '+(Math.abs(n*100-Math.round(n*100))>1e-6?n.toFixed(3):n.toFixed(2))};
+const sol=n=>{n=+n||0;return (Math.abs(n*100-Math.round(n*100))>1e-6?n.toFixed(3):n.toFixed(2))};
 const fCorta=t=>t?new Date(t).toLocaleDateString('es-PE',{day:'2-digit',month:'short',year:'2-digit'}):'';
 const ult3=pid=>[...((C[pid]?.h)||[])].filter(x=>+x.c>0||x.pd).sort((a,b)=>(+b.f||0)-(+a.f||0)).slice(0,3);
 // Fecha de una compra: las que no tienen fecha exacta guardan su texto en fl
@@ -535,7 +538,7 @@ function openMov(tipo,lines,loc){
    <datalist id="dlP">${active().map(p=>`<option value="${esc(p._l)}">`).join('')}</datalist>
    <div class="addl${tipo==='ingreso'&&costOK?' c4':''}"><label class="f">Producto<input id="lp" list="dlP" placeholder="Escribe para buscar" autocomplete="off"></label>
    <label class="f">${tipo==='ajuste'?'Contado':'Cantidad'}<input id="lq" type="number" inputmode="decimal" min="0" step="any"></label>
-   ${tipo==='ingreso'&&costOK?'<label class="f cfld">Costo unit. S/<input id="lc" type="number" inputmode="decimal" min="0" step="any" placeholder="Opcional"></label>':''}
+   ${tipo==='ingreso'&&costOK?'<label class="f cfld">Costo unit.<input id="lc" type="number" inputmode="decimal" min="0" step="any" placeholder="Opcional"></label>':''}
    <button class="btn" data-a="addl">Agregar</button></div>
    <div id="lines"></div><div class="err" id="ferr"></div>
    <div class="mfoot"><button class="btn" data-a="close">Cancelar</button><button class="btn pri" data-a="savemov">Guardar</button></div>`);
@@ -609,9 +612,9 @@ function openProd(id){
    <label class="f">Código (opcional)<input id="pk" value="${esc(p.codigo||'')}" maxlength="30"></label>
    <label class="f">Stock mínimo en almacén<input id="pa" type="number" min="0" step="any" inputmode="decimal" value="${esc(p.minA??'')}"></label>
    <label class="f">Stock mínimo en tienda<input id="pt" type="number" min="0" step="any" inputmode="decimal" value="${esc(p.minT??'')}"></label>
-   <label class="f">Precio de venta por unidad (S/)<input id="pvm" type="number" min="0" step="any" inputmode="decimal" value="${esc(p.pMenor||'')}"></label>
-   <label class="f">Precio de venta por mayor (S/)<input id="pvy" type="number" min="0" step="any" inputmode="decimal" value="${esc(p.pMayor||'')}"></label>
-   <label class="f">Registrar un precio de compra (S/)<input id="pcc" type="number" min="0" step="any" inputmode="decimal" placeholder="Opcional"></label>
+   <label class="f">Precio de venta por unidad<input id="pvm" type="number" min="0" step="any" inputmode="decimal" value="${esc(p.pMenor||'')}"></label>
+   <label class="f">Precio de venta por mayor<input id="pvy" type="number" min="0" step="any" inputmode="decimal" value="${esc(p.pMayor||'')}"></label>
+   <label class="f">Registrar un precio de compra<input id="pcc" type="number" min="0" step="any" inputmode="decimal" placeholder="Opcional"></label>
    <label class="f">Proveedor de esa compra<input id="pcp" maxlength="60" placeholder="Opcional"></label></div>
    ${id&&costOK?`<p class="hint" style="margin-bottom:0">Últimas compras:</p><ol class="hist3">${ult3(id).map(x=>`<li>${esc(cCompra(x))} · ${esc(fCompra(x))}${x.prov?' · '+esc(x.prov):''}${x.o?' · '+esc(x.o):''}</li>`).join('')||'<li>Sin registros todavía</li>'}</ol>`:''}
    <p class="hint">Los precios de compra también se registran solos al hacer un Ingreso con motivo "${COMPRA}" y costo unitario.${id?'':' El stock se carga después con un Ingreso (o desde Importar lista).'}</p>
@@ -771,6 +774,7 @@ document.addEventListener('click',async e=>{
   if(a==='tab'){loginTab=k;showLogin()}
   else if(a==='reset'){const m=$('#lmail').value.trim();if(!m){$('#lerr').textContent='Escribe tu correo arriba y vuelve a tocar "Olvidé mi contraseña".';return}
     try{await sendPasswordResetEmail(auth,m);$('#lerr').textContent='Te enviamos un correo para cambiar tu contraseña.'}catch(err){$('#lerr').textContent=authErr(err)}}
+  else if(a==='zmas'||a==='zmenos'){setZoom(zoom+(a==='zmas'?0.1:-0.1))}
   else if(a==='salir'){close();signOut(auth)}
   else if(a==='close')close();
   else if(a==='mov')openMov(b.dataset.t,null,b.dataset.l);
@@ -824,6 +828,10 @@ document.addEventListener('change',e=>{
   else if(id==='fo'||id==='fd'||id==='fu'){if(form?.tipo==='traslado'){const o=$('#fo'),d=$('#fd');if(o.value===d.value){(id==='fo'?d:o).value=e.target.value==='a'?'t':'a'}}drawLines()}
 });
 const OLD={stock:'almacen',catalogo:'tienda'};
+// Tamaño de letra: agranda o achica todo el contenido; se recuerda en cada equipo
+let zoom=1;try{zoom=+localStorage.getItem('zoomLetra')||1}catch(_){}
+function setZoom(z){zoom=Math.min(1.8,Math.max(0.8,Math.round(z*10)/10));const m=$('#main'),ov=$('#md');m.style.zoom=zoom;ov.style.zoom=zoom;$('#zval').textContent=Math.round(zoom*100)+'%';try{localStorage.setItem('zoomLetra',String(zoom))}catch(_){}}
+setZoom(zoom);
 document.addEventListener('toggle',e=>{if(e.target.id==='dno')verNo=e.target.open},true);
 const route=()=>{let h=location.hash.slice(1);h=OLD[h]||h;view=VW[h]?h:'inicio';render()};
 addEventListener('hashchange',route);route();
