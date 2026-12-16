@@ -178,7 +178,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 09:50 asistente</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 10:05 rápido</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
@@ -898,14 +898,17 @@ function asisAbrir(){$('#asis').hidden=false;$('#asisBtn').hidden=true;$('#asisV
   setTimeout(()=>$('#asisIn').focus(),50)}
 function asisCerrar(){$('#asis').hidden=true;$('#asisBtn').hidden=!window.ASISTENTE_URL;try{speechSynthesis.cancel()}catch(_){}if(reco)try{reco.stop()}catch(_){}}
 // Inventario que esta persona puede ver, en texto compacto (los costos solo si tiene permiso)
-function asisContexto(){
-  const L=[`HOY: ${new Date().toLocaleDateString('es-PE')}`,`USUARIO: ${ME?.nombre||''} (${ROLES[ME?.rol]||''})`,costOK?'COSTOS: visibles':'COSTOS: no visibles para este usuario','PRODUCTOS (codigo|marca|presentacion|a|t|minA|minT|pu|pm|compras|obs):'];
+function asisContexto(q){
+  const nz=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const qn=nz(q);
+  const pideCosto=/cost|compr|precio|pag|subi|baj|caro|barat/i.test(q||'');
+  const nombrados=new Set(active().filter(p=>{const c=nz(p.codigo);return c.length>=3&&qn.includes(c)}).map(p=>p.id));
+  const L=[`HOY: ${new Date().toLocaleDateString('es-PE')}`,`USUARIO: ${ME?.nombre||''} (${ROLES[ME?.rol]||''})`,costOK?'COSTOS: visibles (las compras solo vienen en los productos que tocan la pregunta; si falta el costo de alguno, pide que pregunten por su código)':'COSTOS: no visibles para este usuario','PRODUCTOS (codigo|marca|presentacion|a|t|minA|minT|pu|pm|compras|obs):'];
   for(const p of active()){const s=st(p);let l=`${p.codigo||p.nombre}|${p.marca||''}|${p.presentacion||''}|a=${num(s.a)}|t=${num(s.t)}`;
     if(+p.minA)l+=`|minA=${num(p.minA)}`;if(+p.minT)l+=`|minT=${num(p.minT)}`;if(+p.pMenor)l+=`|pu=${num(p.pMenor)}`;if(+p.pMayor)l+=`|pm=${num(p.pMayor)}`;
     if(p.nombre&&p.codigo&&p.nombre!==p.codigo)l+=`|nombre=${p.nombre}`;if(p.noPedir)l+='|no se pide';
-    if(costOK){const u=ult3(p.id);if(u.length)l+='|compras: '+u.map(x=>`${cCompra(x)} ${fCompra(x)}${x.o?' ('+x.o+')':''}`).join('; ')}
+    if(costOK&&(nombrados.has(p.id)||(pideCosto&&!nombrados.size))){const u=ult3(p.id);if(u.length)l+='|compras: '+u.map(x=>`${cCompra(x)} ${fCompra(x)}${x.o?' ('+x.o+')':''}`).join('; ')}
     L.push(l)}
-  const mv=H.slice(0,40);if(mv.length){L.push('MOVIMIENTOS RECIENTES:');for(const m of mv)L.push(`${fCorta(m.fechaMs)} ${TIPOS[m.tipo]||m.tipo} ${ruta(m)}: ${(m.items||[]).map(i=>(P[i.p]?.codigo||P[i.p]?.nombre||i.n||'?')+' x'+num(i.q)).join(', ')}${m.porNombre?' ('+m.porNombre+')':''}`)}
+  const mv=H.slice(0,20);if(mv.length){L.push('MOVIMIENTOS RECIENTES:');for(const m of mv)L.push(`${fCorta(m.fechaMs)} ${TIPOS[m.tipo]||m.tipo} ${ruta(m)}: ${(m.items||[]).map(i=>(P[i.p]?.codigo||P[i.p]?.nombre||i.n||'?')+' x'+num(i.q)).join(', ')}${m.porNombre?' ('+m.porNombre+')':''}`)}
   return L.join('\n')}
 function asisHablar(t){if(!asisVoz||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/[*_#|]/g,' '));u.lang='es-PE';const v=speechSynthesis.getVoices().find(v=>/^es/i.test(v.lang));if(v)u.voice=v;u.rate=1;speechSynthesis.speak(u)}catch(_){}}
 async function asisPreguntar(q){
@@ -913,7 +916,7 @@ async function asisPreguntar(q){
   asisMsg(q,'yo');const esp=asisMsg('Buscando…','ia');
   try{
     const tok=await auth.currentUser.getIdToken();
-    const r=await fetch(window.ASISTENTE_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({pregunta:q,contexto:asisContexto(),historial:asisHist})});
+    const r=await fetch(window.ASISTENTE_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({pregunta:q,contexto:asisContexto(q),historial:asisHist})});
     const d=await r.json().catch(()=>({}));
     if(!r.ok||!d.respuesta)throw new Error(d.error||'No pude responder ahora. Inténtalo en un momento.');
     esp.textContent=d.respuesta;asisHist.push({rol:'usuario',texto:q},{rol:'asistente',texto:d.respuesta});asisHist=asisHist.slice(-6);asisHablar(d.respuesta);
