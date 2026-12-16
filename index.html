@@ -190,7 +190,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 16:45 historial</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 17:30 resumen mes</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
@@ -232,6 +232,8 @@ a.btn{text-decoration:none;color:inherit}
 .alerta{padding:12px 16px;margin-bottom:14px;border-left:5px solid var(--warn);background:var(--warnbg)}.alerta p{margin:6px 0 0}
 h3.sec{margin:18px 0 8px;font-size:19px}
 tr.rep td{background:var(--redbg)}
+.mes th,.mes td{white-space:nowrap;padding:8px 10px}.mes th.ca{background:light-dark(#eef4fb,#1a2430)}.mes th.ct{background:light-dark(#eef8f1,#18281e)}
+.mes td.fin,.mes th.fin{font-weight:800;border-left:2px solid var(--line)}.mes tfoot td{border-top:2px solid var(--ink)}
 .pedav{padding:12px 16px;margin-bottom:12px;border-left:5px solid var(--ok);background:var(--okbg)}
 .pedl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:6px}
 .ped{padding:14px 16px;margin-bottom:14px}
@@ -317,7 +319,7 @@ let fs;
 try{fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(_){fs=getFirestore(app)}
 
 /* ---------- estado ---------- */
-let ME=null,P={},H=[],U=[],LBL={},PEDS=[],pedErr=false,pedN0=-1,FALT=null,fDias='30',fLoc='',fCarg=false,HPED=null,hpDias='30',hpEst='';
+let ME=null,P={},H=[],U=[],LBL={},PEDS=[],pedErr=false,pedN0=-1,FALT=null,fDias='30',fLoc='',fCarg=false,HPED=null,hpDias='30',hpEst='',MES=null,mesSel='',mesQ='';
 let view='inicio',q='',fcat='',onlyLow=false,hTipo='',hDias='7',form=null;
 let subs=[],hSub=null,meSub=null,started=false,loadedP=false;
 // Catálogo: costos (precios de compra), configuración y fotos
@@ -439,6 +441,7 @@ function subHist(){
 
 /* ---------- vistas ---------- */
 const VW={inicio:['Inicio','Resumen del almacén y la tienda.'],
+  mes:['Movimientos · Resumen del mes','Compras del mes y, por producto, el stock al inicio, lo que entró, lo que salió y el stock al final. Cópialo a tu Excel como respaldo.'],
   faltantes:['Movimientos · Reporte de faltantes','Diferencias encontradas al contar (ajustes por conteo): qué faltó, dónde, cuándo y quién contó.'],
   pedidos:['Historial de pedidos de tienda','Todos los pedidos que hizo la tienda: qué pidió, cuánto se despachó, quién lo atendió y cuándo.'],
   porpedir:['Almacén · Por pedir','Productos del almacén que están en su mínimo o por debajo. Marca los que vas a pedir y arma el pedido.'],
@@ -450,7 +453,7 @@ const VW={inicio:['Inicio','Resumen del almacén y la tienda.'],
 function render(){
   if(!ME||!started)return;
   if(view==='equipo'&&!isAdmin())view='inicio';
-  document.querySelectorAll('#navbar a').forEach(a=>a.classList.toggle('on',a.dataset.v===view||((view==='porpedir'||view==='pedidos')&&a.dataset.v==='almacen')||(view==='faltantes'&&a.dataset.v==='movimientos')||(view==='pedtienda'&&a.dataset.v==='tienda')));
+  document.querySelectorAll('#navbar a').forEach(a=>a.classList.toggle('on',a.dataset.v===view||((view==='porpedir'||view==='pedidos')&&a.dataset.v==='almacen')||((view==='faltantes'||view==='mes')&&a.dataset.v==='movimientos')||(view==='pedtienda'&&a.dataset.v==='tienda')));
   const pend=U.filter(u=>u.rol==='pendiente').length;
   const nPed=faltan().filter(p=>!p.noPedir).length;
   $('#navAlm').innerHTML='Almacén'+(PEDS.length?`<span class="badge bped" title="Pedidos de la tienda">${PEDS.length}</span>`:'')+(nPed?`<span class="badge" title="Productos por pedir">${nPed}</span>`:'');
@@ -462,6 +465,7 @@ function render(){
   if(view==='porpedir'){m.innerHTML=vPedir();return}
   if(view==='pedidos'){m.innerHTML=vPedidos();return}
   if(view==='faltantes'){m.innerHTML=vFalt();return}
+  if(view==='mes'){m.innerHTML=vMes();return}
   m.innerHTML=view==='almacen'?vAlm():view==='movimientos'?vMov():view==='productos'?vProd():view==='equipo'?vEq():vInicio();centrarChips();
 }
 function centrarChips(){for(const o of document.querySelectorAll('.catf button.on')){const r=o.parentElement;r.scrollLeft=Math.max(0,o.offsetLeft-r.offsetLeft-r.clientWidth/2+o.offsetWidth/2)}}
@@ -502,7 +506,7 @@ function cargarFalt(){
 }
 function datosFalt(){
   const desde=fDias==='all'?0:Date.now()-(+fDias)*864e5;
-  const ms=(FALT||[]).filter(m=>(+m.fechaMs||0)>=desde&&(!fLoc||m.ubic===fLoc)).sort((a,b)=>(+b.fechaMs||0)-(+a.fechaMs||0));
+  const ms=(FALT||[]).filter(m=>m.tipo==='ajuste'&&!m.carga&&(+m.fechaMs||0)>=desde&&(!fLoc||m.ubic===fLoc)).sort((a,b)=>(+b.fechaMs||0)-(+a.fechaMs||0));
   const prod={},pers={},inc=[];let uF=0,uS=0,vF=0;
   const cst=id=>{const u=costOK?ult3(id).find(x=>+x.c>0):null;return u?+u.c:0};
   for(const m of ms){let mf=0;
@@ -719,7 +723,7 @@ const itemsTxt=m=>(Array.isArray(m.items)?m.items:[]).map(it=>`${esc(P[it.p]?lab
 const ruta=m=>m.tipo==='traslado'?`${LOC[L(m.origen)]} → ${LOC[L(m.destino)]}`:m.tipo==='ingreso'?`→ ${LOC[L(m.destino)]}`:m.tipo==='salida'?`${LOC[L(m.origen)]} →`:LOC[L(m.ubic)];
 function vMov(){
   const rows=H.filter(m=>!hTipo||m.tipo===hTipo);
-  return (isAdmin()?'<div class="acts"><a class="btn pri" href="#faltantes">Reporte de faltantes por conteo</a></div>':'')+`<div class="bar"><select id="htipo" aria-label="Tipo"><option value="">Todos los tipos</option>${Object.entries(TIPOS).map(([k,v])=>`<option value="${k}" ${k===hTipo?'selected':''}>${v}</option>`).join('')}</select>
+  return '<div class="acts"><a class="btn pri" href="#mes">Resumen del mes</a>'+(isAdmin()?'<a class="btn" href="#faltantes">Reporte de faltantes por conteo</a>':'')+'</div>'+`<div class="bar"><select id="htipo" aria-label="Tipo"><option value="">Todos los tipos</option>${Object.entries(TIPOS).map(([k,v])=>`<option value="${k}" ${k===hTipo?'selected':''}>${v}</option>`).join('')}</select>
   <select id="hdias" aria-label="Periodo">${[['1','Últimas 24 horas'],['7','Últimos 7 días'],['30','Últimos 30 días'],['all','Últimos 500']].map(([k,v])=>`<option value="${k}" ${k===hDias?'selected':''}>${v}</option>`).join('')}</select><span class="hint">${rows.length} movimientos</span></div>
   <div class="card scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th>Ubicación</th><th>Productos</th><th>Detalle</th><th>Registró</th>${isAdmin()?'<th></th>':''}</tr></thead><tbody>
   ${rows.map(m=>`<tr><td style="white-space:nowrap">${esc(fmtF(m.fechaMs))}</td><td><span class="tag ${TCLS[m.tipo]||'t-n'}">${esc(TIPOS[m.tipo]||m.tipo)}</span></td><td style="white-space:nowrap">${esc(ruta(m))}</td><td>${itemsTxt(m)}</td>
@@ -729,7 +733,7 @@ function vMov(){
 function vProd(){
   const ql=pq.trim().toLowerCase(),qk=codKey(pq),cats=[...new Set(active().map(p=>p.categoria).filter(Boolean))].sort();
   const rows=active().filter(p=>(!ql||label(p).toLowerCase().includes(ql)||(qk.length>=2&&codKey(p.codigo).includes(qk)))&&matchCat(p,pcat));
-  return `<div class="acts"><button class="btn pri" data-a="prod">Agregar producto</button><button class="btn" data-a="imp">Importar lista</button><button class="btn" data-a="imph">Importar historial de compras</button><button class="btn" data-a="impm">Importar mínimos y precios</button><button class="btn" data-a="impc">Importar categorías</button></div>
+  return `<div class="acts"><button class="btn pri" data-a="prod">Agregar producto</button><button class="btn" data-a="imp">Importar lista</button><button class="btn" data-a="imph">Importar historial de compras</button><button class="btn" data-a="impm">Importar mínimos y precios</button><button class="btn" data-a="impc">Importar categorías</button><button class="btn" data-a="impmv">Importar ingresos y salidas</button><button class="btn" data-a="imps">Cargar stock inicial</button></div>
   <p class="hint" style="margin-top:0">Cada presentación es un producto aparte (por ejemplo: el mismo aceite en cuarto, galón y balde). Los mínimos activan las alertas de reposición y compra.</p>
   <div class="bar stk"><input type="search" id="pq" placeholder="Buscar por código, nombre o marca" value="${esc(pq)}" aria-label="Buscar producto">
 
@@ -797,7 +801,7 @@ function addLine(){
 }
 // Guarda el movimiento y actualiza el stock en una sola operación atómica
 function commitMov(d,items,okMsg,extra){
-  if(d.tipo==='ajuste')FALT=null;
+  MES=null;if(d.tipo==='ajuste')FALT=null;
   const b=writeBatch(fs),ref=doc(collection(fs,'movimientos'));
   b.set(ref,{...d,items:items.map(i=>({p:i.p,q:i.q,n:P[i.p]?label(P[i.p]):''})),pids:[...new Set(items.map(i=>i.p))],fechaMs:Date.now(),fecha:serverTimestamp(),por:ME.uid,porNombre:ME.nombre||''});
   const tot={};for(const i of items){const x=delta(d,i.q),t=tot[i.p]||(tot[i.p]={a:0,t:0});t.a+=x.a;t.t+=x.t}
@@ -990,6 +994,107 @@ function openImpC(){
   <label class="f">Filas<textarea id="imt" placeholder="LF7205&#9;Filtros&#9;Aceite (sellado)&#9;"></textarea></label>
   <div class="err" id="ferr"></div><div class="mfoot"><button class="btn" data-a="close">Cancelar</button><button class="btn pri" data-a="doimpc">Importar</button></div>`);
 }
+function openImpMv(){
+  open(`<h2>Importar ingresos y salidas</h2>
+  <p class="hint" style="margin-top:0"><b>Suma y resta</b> al stock que ya tienes (no reemplaza). Pega las filas de la hoja <b>Para importar</b> de tu Excel del mes: <b>Código · Ingresó almacén · Salió almacén · Ingresó tienda · Salió tienda</b>. Las celdas vacías o en 0 no hacen nada. Todo queda en Movimientos y se puede anular.</p>
+  <div class="grid"><label class="f">Nota (ej.: Factura F001-245 o "Ventas diciembre")<input id="fn" maxlength="140"></label></div>
+  <label class="f">Filas<textarea id="imt" placeholder="LF7205&#9;24&#9;0&#9;0&#9;5"></textarea></label>
+  <div class="err" id="ferr"></div><div class="mfoot"><button class="btn" data-a="close">Cancelar</button><button class="btn pri" data-a="doimpmv">Importar</button></div>`);
+}
+function doImpMv(){
+  const idx={};for(const p of active())for(const k of [p.codigo,p.nombre])if(k)idx[String(k).toUpperCase().replace(/\s+/g,'')]=p.id;
+  const nv=v=>{v=String(v??'').trim().replace(',','.');const n=parseFloat(v);return n>0?n:0};
+  const G={ia:{},sa:{},it:{},stt:{}},noEsta=[];
+  for(const line of $('#imt').value.split(/\r?\n/)){
+    const c=line.split('\t');const code=(c[0]||'').trim().toUpperCase().replace(/\s+/g,'');
+    if(!code||/^C[ÓO]DIGO$/.test(code))continue;
+    const id=idx[code];if(!id){noEsta.push(code);continue}
+    [['ia',1],['sa',2],['it',3],['stt',4]].forEach(([k,i])=>{const q=nv(c[i]);if(q)G[k][id]=(G[k][id]||0)+q});
+  }
+  const nota=$('#fn').value.trim()||'Importado desde Excel',sets=[[{tipo:'ingreso',destino:'a',motivo:'Compra a proveedor'},'ia'],[{tipo:'salida',origen:'a',motivo:'Venta por mayor'},'sa'],[{tipo:'ingreso',destino:'t',motivo:'Compra a proveedor'},'it'],[{tipo:'salida',origen:'t',motivo:'Venta en tienda'},'stt']];
+  let n=0;
+  for(const [d,k] of sets){const items=Object.entries(G[k]).map(([p,q])=>({p,q}));if(!items.length)continue;n+=items.length;
+    for(let i=0;i<items.length;i+=400)commitMov({...d,nota,excel:true},items.slice(i,i+400),'Ingresos y salidas importados')}
+  if(!n){$('#ferr').textContent=noEsta.length?'Ningún código coincide con tus productos.':'No hay cantidades para importar.';return}
+  MES=null;close();if(noEsta.length)setTimeout(()=>toast(`No encontrados: ${noEsta.slice(0,8).join(', ')}${noEsta.length>8?'…':''}`),1800);
+}
+function mesRango(ym){const [y,m]=ym.split('-').map(Number);return [new Date(y,m-1,1).getTime(),new Date(y,m,1).getTime()]}
+let MESMOV=true;
+// costo de compra vigente en una fecha (la compra registrada más cercana antes o en esa fecha)
+function costoEn(pid,t){const h=((C[pid]?.h)||[]).filter(x=>+x.c>0);if(!h.length)return 0;let best=null;for(const x of h){const f=+x.f||0;if(f<=t&&(!best||f>(+best.f||0)))best=x}return +(best||h.reduce((a,b)=>(+a.f||0)>(+b.f||0)?a:b)).c||0}
+function vMes(){
+  const now=new Date(),cur=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;if(!mesSel)mesSel=cur;
+  const opts=[];for(let i=0;i<12;i++){const d=new Date(now.getFullYear(),now.getMonth()-i,1);const v=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;opts.push(`<option value="${v}" ${v===mesSel?'selected':''}>${d.toLocaleDateString('es-PE',{month:'long',year:'numeric'})}</option>`)}
+  const back=`<div class="acts"><a class="btn" href="#movimientos">← Movimientos</a><button class="btn pri" data-a="mescopy">Copiar para Excel</button><button class="btn" data-a="mescsv">Descargar archivo Excel (CSV)</button></div>
+   <div class="bar"><select id="messel" aria-label="Mes">${opts.join('')}</select><input type="search" id="mesq" placeholder="Filtrar por código" value="${esc(mesQ)}"><label class="chk"><input type="checkbox" id="mesmov" ${MESMOV?'checked':''}> Solo con movimiento</label></div>`;
+  const [ini,fin]=mesRango(mesSel);
+  if(!MES||MES.desde!==ini){getDocs(query(collection(fs,'movimientos'),where('fechaMs','>=',ini))).then(x=>{MES={desde:ini,ms:x.docs.map(d=>d.data())};if(view==='mes')render()}).catch(()=>{MES={desde:ini,ms:[],err:1};if(view==='mes')render()});return back+'<div class="empty">Calculando…</div>'}
+  // Compras / ingresos del mes
+  const ing=MES.ms.filter(m=>m.tipo==='ingreso'&&(+m.fechaMs||0)>=ini&&(+m.fechaMs||0)<fin).sort((a,b)=>(+a.fechaMs||0)-(+b.fechaMs||0));
+  let tu=0,tv=0,tp=new Set;const fil=ing.map(m=>{let u=0,v=0;for(const i of (m.items||[])){const q=+i.q||0;u+=q;v+=q*(costOK?costoEn(i.p,+m.fechaMs||0):0);tp.add(i.p)}tu+=u;tv+=v;return {m,u,v,n:(m.items||[]).length}});
+  const nC=ing.filter(m=>m.motivo===COMPRA).length;
+  const compras=`<h3 class="sec" style="margin-top:4px">Ingresos del mes</h3>${ing.length?`<div class="kpis">
+    <div class="card kpi"><small>Ingresos registrados</small><b>${ing.length}</b><small>${nC} por compra a proveedor</small></div>
+    <div class="card kpi"><small>Unidades que entraron</small><b>${num(tu)}</b><small>${tp.size} productos distintos</small></div>
+    ${costOK?`<div class="card kpi"><small>Valor aprox. de lo comprado</small><b>${sol(tv)}</b><small>según el costo de compra registrado</small></div>`:''}</div>
+   <div class="card scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Motivo</th><th>Factura / nota</th><th>A dónde</th><th class="num">Productos</th><th class="num">Unidades</th>${costOK?'<th class="num">Valor aprox.</th>':''}<th>Registró</th></tr></thead><tbody>
+   ${fil.map(({m,u,v,n})=>`<tr><td style="white-space:nowrap">${esc(fmtF(m.fechaMs))}</td><td>${esc(m.motivo||'')}</td><td>${esc(m.nota||'—')}</td><td>${esc(LOC[L(m.destino)])}</td><td class="num">${n}</td><td class="num"><b>${num(u)}</b></td>${costOK?`<td class="num">${v?sol(v):'—'}</td>`:''}<td>${esc(m.porNombre||'—')}</td></tr>`).join('')}
+   </tbody><tfoot><tr><td colspan="5"><b>Total del mes</b></td><td class="num"><b>${num(tu)}</b></td>${costOK?`<td class="num"><b>${sol(tv)}</b></td>`:''}<td></td></tr></tfoot></table></div>`
+   :'<div class="card empty" style="padding:16px"><p style="margin:0">En este mes no ingresó nada.</p></div>'}`;
+  const R=mesDatos(),k=pq=>String(pq||'').toUpperCase();
+  const rows=R.filter(r=>(!MESMOV||r.mov)&&(!mesQ||k(r.p.codigo+' '+r.p.nombre).includes(k(mesQ))));
+  const T=rows.reduce((t,r)=>{for(const x in r.v)t[x]=(t[x]||0)+r.v[x];return t},{});
+  const h=['Alm. inicio','Ingresos','Salidas','Pasó a tienda','Ajustes','Alm. final','Tienda inicio','Recibió','Ventas/salidas','Ajustes','Tienda final'],ks=['ai','ai_in','ai_out','ai_tr','ai_aj','af','ti','ti_in','ti_out','ti_aj','tf'];
+  return back+compras+`<h3 class="sec">Stock por producto</h3><p class="hint" style="margin-top:0">El stock final de un mes es el stock inicial del mes siguiente. Todo sale de Movimientos, así que lo que se registre en el sistema aparece aquí.</p>
+   <div class="card scroll"><table class="mes"><thead><tr><th>Producto</th>${h.map((x,i)=>`<th class="num${i===5||i===10?' fin':''}${i<6?' ca':' ct'}">${x}</th>`).join('')}</tr></thead><tbody>
+   ${rows.map(r=>`<tr><td class="pn"><b>${esc(r.p.codigo||r.p.nombre)}</b><small>${esc(catTxt(r.p))}</small></td>${ks.map((x,i)=>`<td class="num${i===5||i===10?' fin':''}">${r.v[x]?num(r.v[x]):(i===0||i===5||i===6||i===10?'0':'')}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="12" class="empty">Sin productos con movimiento en este mes.</td></tr>'}
+   </tbody><tfoot><tr><td><b>Total (${rows.length})</b></td>${ks.map((x,i)=>`<td class="num${i===5||i===10?' fin':''}"><b>${num(T[x]||0)}</b></td>`).join('')}</tr></tfoot></table></div>`;
+}
+function mesDatos(){
+  const [ini,fin]=mesRango(mesSel),R=[];const after={},inm={};
+  for(const m of MES.ms){const t=+m.fechaMs||0;for(const i of (m.items||[])){const x=delta(m,i.q);
+      if(t>=fin){const a=after[i.p]||(after[i.p]={a:0,t:0});a.a+=x.a;a.t+=x.t}
+      else if(t>=ini){const v=inm[i.p]||(inm[i.p]={ai_in:0,ai_out:0,ai_tr:0,ai_aj:0,ti_in:0,ti_out:0,ti_aj:0,na:0,nt:0});const q=+i.q||0;
+        if(m.tipo==='ingreso')v[L(m.destino)==='a'?'ai_in':'ti_in']+=q;
+        else if(m.tipo==='salida')v[L(m.origen)==='a'?'ai_out':'ti_out']+=q;
+        else if(m.tipo==='traslado'){if(L(m.origen)==='a'){v.ai_tr+=q;v.ti_in+=q}else{v.ai_in+=q;v.ti_out+=q}}
+        else if(m.tipo==='ajuste')v[L(m.ubic)==='a'?'ai_aj':'ti_aj']+=q;
+        v.na+=x.a;v.nt+=x.t}}}
+  for(const p of active()){const s=st(p),a=after[p.id]||{a:0,t:0},v=inm[p.id];const af=s.a-a.a,tf=s.t-a.t;
+    const o={ai:af-(v?v.na:0),ai_in:v?.ai_in||0,ai_out:v?.ai_out||0,ai_tr:v?.ai_tr||0,ai_aj:v?.ai_aj||0,af,ti:tf-(v?v.nt:0),ti_in:v?.ti_in||0,ti_out:v?.ti_out||0,ti_aj:v?.ti_aj||0,tf};
+    for(const x in o)o[x]=Math.round(o[x]*1000)/1000;
+    R.push({p,v:o,mov:!!v})}
+  return R.sort((a,b)=>String(a.p.codigo||a.p.nombre).localeCompare(String(b.p.codigo||b.p.nombre),'es'));
+}
+function mesTSV(sep){
+  const R=mesDatos().filter(r=>!MESMOV||r.mov),ks=['ai','ai_in','ai_out','ai_tr','ai_aj','af','ti','ti_in','ti_out','ti_aj','tf'];
+  const q=v=>sep===','?'"'+String(v).replace(/"/g,'""')+'"':String(v).replace(/\t/g,' ');
+  const out=[['Código','Producto','Marca','Categoría','Almacén inicio','Ingresos almacén','Salidas almacén','Pasó a tienda','Ajustes almacén','Almacén final','Tienda inicio','Recibió tienda','Ventas/salidas tienda','Ajustes tienda','Tienda final'].map(q).join(sep)];
+  for(const r of R)out.push([r.p.codigo||'',r.p.nombre||'',r.p.marca||'',catTxt(r.p),...ks.map(x=>r.v[x])].map(q).join(sep));
+  return out.join('\n')}
+function openImpS(){
+  open(`<h2>Cargar stock inicial</h2>
+  <p class="hint" style="margin-top:0">Úsalo <b>una sola vez</b> al empezar, o después de un conteo completo. <b>Reemplaza</b> el stock: no suma. Para facturas y ventas del mes usa <b>Importar ingresos y salidas</b>. Columnas: <b>Código · Stock almacén · Stock tienda</b>. El sistema deja cada producto con esa cantidad y lo registra en Movimientos como <b>ajuste de carga</b> (no cuenta como faltante). Una celda vacía no cambia nada. Si te equivocas, en Movimientos puedes <b>Anular</b> la carga y el stock vuelve a como estaba.</p>
+  <label class="f">Filas<textarea id="imt" placeholder="LF7205&#9;20&#9;6"></textarea></label>
+  <div class="err" id="ferr"></div><div class="mfoot"><button class="btn" data-a="close">Cancelar</button><button class="btn pri" data-a="doimps">Importar</button></div>`);
+}
+function doImpS(btn){
+  const idx={};for(const p of active())for(const k of [p.codigo,p.nombre])if(k)idx[String(k).toUpperCase().replace(/\s+/g,'')]=p.id;
+  const nv=v=>{v=String(v??'').trim().replace(',','.');if(v==='')return null;const n=parseFloat(v);return n>=0?n:null};
+  const it={a:{},t:{}},noEsta=[];
+  for(const line of $('#imt').value.split(/\r?\n/)){
+    const c=line.split('\t');const code=(c[0]||'').trim().toUpperCase().replace(/\s+/g,'');
+    if(!code||/^C[ÓO]DIGO$/.test(code))continue;
+    const id=idx[code];if(!id){noEsta.push(code);continue}
+    const a=nv(c[1]),t=nv(c[2]);if(a!==null)it.a[id]=a;if(t!==null)it.t[id]=t;
+  }
+  let n=0;
+  for(const u of ['a','t']){const items=Object.entries(it[u]).map(([p,q])=>({p,q:Math.round((q-st(P[p])[u])*1000)/1000})).filter(i=>i.q!==0);
+    if(!items.length)continue;n+=items.length;
+    for(let i=0;i<items.length;i+=400)commitMov({tipo:'ajuste',ubic:u,carga:true,nota:'Carga de stock desde Excel'},items.slice(i,i+400),'Stock cargado')}
+  if(!n){$('#ferr').textContent=noEsta.length?'Ningún código coincide con tus productos.':'El stock ya coincide: no hay nada que cambiar.';return}
+  close();if(noEsta.length)setTimeout(()=>toast(`${n} cambios de stock · no encontrados: ${noEsta.slice(0,6).join(', ')}${noEsta.length>6?'…':''}`),1800);
+}
 async function doImpC(btn){
   const idx={};for(const p of Object.values(P))for(const k of [p.codigo,p.nombre])if(k)idx[String(k).toUpperCase().replace(/\s+/g,'')]=p.id;
   const ups=[],noEsta=[];
@@ -1065,6 +1170,12 @@ document.addEventListener('click',async e=>{
   else if(a==='impm')openImpM();
   else if(a==='doimpm')doImpM(b);
   else if(a==='impc')openImpC();
+  else if(a==='impmv')openImpMv();
+  else if(a==='doimpmv')doImpMv();
+  else if(a==='mescopy')navigator.clipboard?.writeText(mesTSV('\t')).then(()=>toast('Copiado: pégalo en Excel en la celda A1'),()=>toast('No se pudo copiar'));
+  else if(a==='mescsv'){const bl=new Blob(['\ufeff'+mesTSV(',')],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(bl),x=document.createElement('a');x.href=u;x.download='Resumen_'+mesSel+'.csv';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+  else if(a==='imps')openImpS();
+  else if(a==='doimps')doImpS(b);
   else if(a==='doimpc')doImpC(b);
   else if(a==='doimph')doImpH(b);
   else if(a==='del')confirmBox('Anular movimiento','Se borrará este movimiento y el stock volverá a como estaba antes de él. No se puede deshacer.','dodel',k);
@@ -1083,7 +1194,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.matches('tr.rowc'))kardex(e.target.dataset.k);
 });
 document.addEventListener('input',e=>{
-  if(e.target.id==='q'||e.target.id==='cq'||e.target.id==='pq'){const k=e.target.id;if(k==='q')q=e.target.value;else if(k==='pq')pq=e.target.value;else cq=e.target.value;const pos=e.target.selectionStart;render();const n=$('#'+k);if(n){n.focus();n.setSelectionRange(pos,pos)}}
+  if(e.target.id==='q'||e.target.id==='cq'||e.target.id==='pq'||e.target.id==='mesq'){const k=e.target.id;if(k==='q')q=e.target.value;else if(k==='pq')pq=e.target.value;else if(k==='mesq')mesQ=e.target.value;else cq=e.target.value;const pos=e.target.selectionStart;render();const n=$('#'+k);if(n){n.focus();n.setSelectionRange(pos,pos)}}
 });
 document.addEventListener('change',e=>{
   const id=e.target.id;
@@ -1093,6 +1204,8 @@ document.addEventListener('change',e=>{
   if(id==='pcat'){pcat=e.target.value;render();return}
   if(id==='fdias'){fDias=e.target.value;render();return}
   if(id==='hpdias'){hpDias=e.target.value;render();return}
+  if(id==='messel'){mesSel=e.target.value;MES=null;render();return}
+  if(id==='mesmov'){MESMOV=e.target.checked;render();return}
   if(id==='hpest'){hpEst=e.target.value;render();return}
   if(id==='floc'){fLoc=e.target.value;render();return}
   if(id==='pmarca'){pmarca=e.target.value;render();return}
