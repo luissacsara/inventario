@@ -88,7 +88,9 @@ th{font-size:13px;color:var(--mut);font-weight:600;text-align:left;padding:10px 
 td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 tbody tr:last-child td{border-bottom:0}
 tr.rowc{cursor:pointer}tr.rowc:hover td{background:light-dark(#faf9f7,#212226)}
-.pn b{display:block}.pn small{color:var(--mut)}
+.pn b{display:block;font-size:18px}.pn small{color:var(--ink);opacity:.8;font-size:15px}
+.ps .tag{font-size:16px;padding:4px 10px}
+td.num b,td.num{font-size:17px}
 .neg{color:var(--red);font-weight:700}
 .tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;margin:0 4px 2px 0;white-space:nowrap}
 .t-ok{background:var(--okbg);color:var(--ok)}.t-w{background:var(--warnbg);color:var(--warn)}.t-r{background:var(--redbg);color:var(--red)}
@@ -100,25 +102,27 @@ tr.rowc{cursor:pointer}tr.rowc:hover td{background:light-dark(#faf9f7,#212226)}
 .cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
 .pc{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
 .ph{aspect-ratio:4/3;background:linear-gradient(160deg,light-dark(#f1efea,#24252a),light-dark(#e4e1da,#1a1b1e));display:grid;place-items:center;overflow:hidden}
-.ph span{font:700 22px/1 "Barlow Condensed",sans-serif;color:var(--mut);text-transform:none;padding:8px 14px;border:2px solid var(--line);border-radius:8px}
+.ph span{font:700 28px/1 "Barlow Condensed",sans-serif;color:var(--mut);text-transform:none;padding:8px 14px;border:2px solid var(--line);border-radius:8px}
 .ph img{width:100%;height:100%;object-fit:contain;background:#fff}
 .pb{padding:12px 14px 14px;display:grid;gap:10px;flex:1;align-content:start}
-.pt b{display:block;font-size:21px;line-height:1.2}.pt small{color:var(--mut);font-size:15px}
+.pt b{display:block;font-size:23px;line-height:1.2}.pt small{color:var(--ink);opacity:.85;font-size:18px;font-weight:600}
 .pv{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pv div{background:var(--bg);border-radius:8px;padding:6px 10px}
-.pv small{display:block;font-size:13px;color:var(--mut)}
-.pv b{font:700 24px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.pv small{display:block;font-size:15px;color:var(--ink);opacity:.8}
+.pv b{font:700 28px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
 .pv div:first-child b{color:var(--red)}
 .cost{border-top:1px dashed var(--line);padding-top:8px}
-.cost .ch{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600;color:var(--mut);margin-bottom:4px}
-.cost ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.cost li{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:baseline;font-size:17px}
+.cost .ch{display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:600;color:var(--mut);margin-bottom:4px}
+.cost ol{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.cost li{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:baseline;font-size:19px}
 .cost li b{font-variant-numeric:tabular-nums;white-space:nowrap}
-.cost li small{color:var(--ink);opacity:.8;font-size:15px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cost li b{font-size:18px}.cost li:first-child b{font-size:20px}
-.tr{font-size:14px;font-weight:700;white-space:nowrap}.tr.up{color:var(--red)}.tr.dn{color:var(--ok)}.tr.eq{color:var(--mut)}
+.cost li small{color:var(--ink);opacity:.85;font-size:17px;font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cost li b{font-size:23px;font-weight:700}.cost li:first-child b{font-size:27px}
+.tr{font-size:16px;font-weight:700;white-space:nowrap}.tr.up{color:var(--red)}.tr.dn{color:var(--ok)}.tr.eq{color:var(--mut)}
 .mg{font-size:14px;padding:1px 7px;border-radius:99px;background:var(--okbg);color:var(--ok)}.mg.lo{background:var(--warnbg);color:var(--warn)}
 .fprev{display:flex;gap:10px;align-items:center}.fprev img{width:72px;height:72px;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#fff}
+input[data-ped]{width:24px;height:24px;accent-color:var(--red)}
+.qped{width:90px;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);text-align:right;font-size:17px}
 .hist3{margin:4px 0 0;padding-left:18px;font-size:14px}
 .cost li.obs{background:var(--warnbg);border-radius:6px;padding:2px 6px;margin:0 -6px}
 .cost li em{grid-column:1/-1;font-style:normal;font-size:14px;color:var(--warn);line-height:1.3}
@@ -166,6 +170,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
     <a href="#almacen" data-v="almacen">Almacén</a>
+    <a href="#porpedir" data-v="porpedir" id="navPed">Por pedir</a>
     <a href="#tienda" data-v="tienda">Tienda</a>
     <div class="grp">Administración</div>
     <a href="#movimientos" data-v="movimientos">Movimientos</a>
@@ -336,6 +341,7 @@ function subHist(){
 
 /* ---------- vistas ---------- */
 const VW={inicio:['Inicio','Resumen del almacén y la tienda.'],
+  porpedir:['Por pedir','Productos del almacén que están en su mínimo o por debajo. Marca los que vas a pedir y arma el pedido.'],
   almacen:['Almacén','Cantidades en almacén, ingresos de mercadería, traslados a la tienda y salidas por mayor.'],
   tienda:['Tienda','Catálogo con precios, stock en tienda y el costo de las 3 últimas compras de cada producto.'],
   movimientos:['Movimientos','Historial de todo lo que entra, sale y se traslada.'],
@@ -346,11 +352,14 @@ function render(){
   if(view==='equipo'&&!isAdmin())view='inicio';
   document.querySelectorAll('#navbar a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
   const pend=U.filter(u=>u.rol==='pendiente').length;
+  const nPed=faltan().filter(p=>!p.noPedir).length;
+  $('#navPed').innerHTML='Por pedir'+(nPed?`<span class="badge">${nPed}</span>`:'');
   $('#navEq').innerHTML='Equipo'+(pend?`<span class="badge">${pend}</span>`:'');
   $('#pgt').textContent=VW[view][0];$('#pgd').textContent=VW[view][1];
   const m=$('#main');
   if(!loadedP){m.innerHTML='<div class="empty">Cargando inventario…</div>';return}
   if(view==='tienda'){m.innerHTML=vTienda();cargarFotos();return}
+  if(view==='porpedir'){m.innerHTML=vPedir();return}
   m.innerHTML=view==='almacen'?vAlm():view==='movimientos'?vMov():view==='productos'?vProd():view==='equipo'?vEq():vInicio();
 }
 const vacio=()=>`<div class="card empty"><h3>Todavía no hay productos</h3><p>Empieza agregando tus productos uno por uno o pega tu lista desde Excel con su stock actual.</p>
@@ -375,6 +384,37 @@ function vInicio(){
     ${H.slice(0,6).map(m=>`<div class="li"><div><span class="tag ${TCLS[m.tipo]||'t-n'}">${esc(TIPOS[m.tipo]||'')}</span> ${esc(ruta(m))}</div><span>${esc(fCorta(m.fechaMs))} · ${esc(m.porNombre||'')}</span></div>`).join('')||'<p class="hint">Sin movimientos en los últimos 7 días.</p>'}</section>
   </div>`;
 }
+
+/* ---------- por pedir ---------- */
+// Productos del almacén en su mínimo o por debajo, el más urgente primero
+const faltan=()=>active().filter(p=>+p.minA>0&&st(p).a<=+p.minA).sort((x,y)=>st(x).a/(+x.minA)-st(y).a/(+y.minA)||String(x.nombre).localeCompare(String(y.nombre),'es'));
+const sugerido=p=>Math.max(1,Math.ceil(+p.minA*2-st(p).a));
+let PED={},pmarca='',verNo=false;
+const pedSel=p=>PED[p.id]||(PED[p.id]={sel:false,q:sugerido(p)});
+function vPedir(){
+  const todos=faltan(),marcas=[...new Set(todos.map(p=>p.marca).filter(Boolean))].sort();
+  const lista=todos.filter(p=>!pmarca||p.marca===pmarca),si=lista.filter(p=>!p.noPedir),no=lista.filter(p=>p.noPedir);
+  const sel=si.filter(p=>pedSel(p).sel);
+  const fila=p=>{const s=pedSel(p),a=st(p).a,u=costOK?ult3(p.id).find(x=>+x.c>0):null;
+    return `<tr><td><label class="chk"><input type="checkbox" data-ped="${esc(p.id)}" ${s.sel?'checked':''} aria-label="Pedir ${esc(p.nombre)}"></label></td>
+    <td class="pn"><b>${esc(p.nombre)}</b><small>${esc([p.presentacion,p.marca].filter(Boolean).join(' · '))}</small></td>
+    <td class="num"><b>${nfmt(a)}</b></td><td class="num">${num(p.minA)}</td>
+    <td class="num"><input class="qped" type="number" min="1" step="1" inputmode="numeric" data-pq="${esc(p.id)}" value="${esc(s.q)}" aria-label="Cantidad a pedir"></td>
+    ${costOK?`<td class="num">${u?sol(u.c):'—'}</td>`:''}
+    <td><button class="btn sm" data-a="nopedir" data-k="${esc(p.id)}">No pedir</button></td></tr>`};
+  if(!todos.length)return `<div class="card empty"><h3>No falta nada</h3><p>Ningún producto está en su mínimo. Recuerda que solo aparecen los productos que tienen un <b>mínimo en almacén</b> (se pone en Productos → Editar).</p></div>`;
+  return `<div class="bar">${marcas.length>1?`<select id="pmarca" aria-label="Marca"><option value="">Todas las marcas</option>${marcas.map(m=>`<option ${m===pmarca?'selected':''}>${esc(m)}</option>`).join('')}</select>`:''}
+    <button class="btn sm" data-a="pedtodo">Marcar todos</button><button class="btn sm" data-a="pednada">Quitar marcas</button>
+    <span class="hint">${si.length} por pedir · ${sel.length} marcados</span></div>
+  <div class="acts"><button class="btn pri" data-a="pedcopy" ${sel.length?'':'disabled'}>Copiar pedido (${sel.length})</button>
+    <button class="btn" data-a="pedllego" ${sel.length?'':'disabled'}>Llegó el pedido: registrar ingreso</button></div>
+  <div class="card scroll"><table class="stack"><thead><tr><th>Pedir</th><th>Producto</th><th class="num">En almacén</th><th class="num">Mínimo</th><th class="num">Cantidad</th>${costOK?'<th class="num">Último costo</th>':''}<th></th></tr></thead>
+  <tbody>${si.map(fila).join('')||'<tr><td colspan="7" class="empty">Nada por pedir con este filtro.</td></tr>'}</tbody></table></div>
+  <p class="note">La cantidad sugerida completa hasta el doble del mínimo; puedes cambiarla. "No pedir" lo aparta de la lista hasta que lo vuelvas a activar.</p>
+  ${no.length?`<details ${verNo?'open':''} id="dno" style="margin-top:14px"><summary class="hint" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Productos que no vas a pedir (${no.length})</summary>
+   <div class="card scroll"><table class="stack"><tbody>${no.map(p=>`<tr><td class="pn"><b>${esc(p.nombre)}</b><small>${esc([p.presentacion,p.marca].filter(Boolean).join(' · '))}</small></td><td class="num">${nfmt(st(p).a)} / mín. ${num(p.minA)}</td><td><button class="btn sm" data-a="sipedir" data-k="${esc(p.id)}">Volver a pedir</button></td></tr>`).join('')}</tbody></table></div></details>`:''}`;
+}
+const pedMarcados=()=>faltan().filter(p=>!p.noPedir&&(!pmarca||p.marca===pmarca)&&pedSel(p).sel);
 
 function vAlm(){
   const ps=active();
@@ -458,7 +498,7 @@ function vMov(){
   </tbody></table></div>${isAdmin()?'<p class="note">Anular borra el movimiento y devuelve el stock a como estaba. Solo los administradores ven este botón.</p>':''}`;
 }
 function vProd(){
-  return `<div class="acts"><button class="btn pri" data-a="prod">Agregar producto</button><button class="btn" data-a="imp">Importar lista</button><button class="btn" data-a="imph">Importar historial de compras</button></div>
+  return `<div class="acts"><button class="btn pri" data-a="prod">Agregar producto</button><button class="btn" data-a="imp">Importar lista</button><button class="btn" data-a="imph">Importar historial de compras</button><button class="btn" data-a="impm">Importar mínimos y precios</button></div>
   <p class="hint" style="margin-top:0">Cada presentación es un producto aparte (por ejemplo: el mismo aceite en cuarto, galón y balde). Los mínimos activan las alertas de reposición y compra.</p>
   <div class="card scroll"><table class="stack"><thead><tr><th>Producto</th><th>Presentación</th><th>Marca</th><th>Categoría</th><th class="num">Mín. almacén</th><th class="num">Mín. tienda</th><th></th></tr></thead><tbody>
   ${active().map(p=>`<tr><td class="pn"><b>${esc(p.nombre)}</b><small>${esc(p.codigo||'')}</small></td><td>${esc(p.presentacion||'')}</td><td>${esc(p.marca||'')}</td><td>${esc(p.categoria||'')}</td><td class="num">${num(p.minA)}</td><td class="num">${num(p.minT)}</td>
@@ -680,6 +720,32 @@ async function doImpH(btn){
   }catch(e){btn.disabled=false;btn.textContent='Importar';$('#ferr').textContent=hechos?`Se guardaron ${hechos} códigos. Vuelve a importar la lista completa: lo ya guardado no se duplica.`:'No se pudo importar. Revisa tu conexión.'}
 }
 
+/* ---------- importar mínimos y precios de venta (código · mín. almacén · mín. tienda · precio unidad · precio mayor) ---------- */
+function openImpM(){
+  open(`<h2>Importar mínimos y precios</h2>
+  <p class="hint" style="margin-top:0">Pega las filas de la hoja <b>Para importar</b> del Excel de mínimos: <b>Código · Mín. almacén · Mín. tienda · Precio venta unidad · Precio venta mayor</b>. Las celdas vacías no cambian nada; solo se actualizan los códigos que ya existen.</p>
+  <label class="f">Filas<textarea id="imt" placeholder="LF7205&#9;10&#9;4&#9;12.50&#9;11"></textarea></label>
+  <div class="err" id="ferr"></div><div class="mfoot"><button class="btn" data-a="close">Cancelar</button><button class="btn pri" data-a="doimpm">Importar</button></div>`);
+}
+async function doImpM(btn){
+  const idx={};for(const p of Object.values(P))for(const k of [p.codigo,p.nombre])if(k)idx[String(k).toUpperCase().replace(/\s+/g,'')]=p.id;
+  const nv=v=>{v=String(v??'').trim().replace(/[^\d.,]/g,'');if(!v)return null;const n=parseFloat(v.includes(',')&&!v.includes('.')?v.replace(',','.'):v.replace(/,/g,''));return n>=0?n:null};
+  const ups=[],noEsta=[];
+  for(const line of $('#imt').value.split(/\r?\n/)){
+    const c=line.split(/\t|;/);const code=(c[0]||'').trim().toUpperCase().replace(/\s+/g,'');
+    if(!code||/^C[ÓO]DIGO$/.test(code))continue;
+    const id=idx[code];if(!id){noEsta.push(code);continue}
+    const d={},[a,t,pu,pm]=[1,2,3,4].map(i=>nv(c[i]));
+    if(a!==null)d.minA=a;if(t!==null)d.minT=t;if(pu!==null)d.pMenor=pu;if(pm!==null)d.pMayor=pm;
+    if(Object.keys(d).length)ups.push([id,d]);
+  }
+  if(!ups.length){$('#ferr').textContent=noEsta.length?'Ningún código coincide con tus productos. Revisa que ya importaste el historial.':'No hay datos para cargar: escribe los mínimos o precios en el Excel antes de copiar.';return}
+  btn.disabled=true;let hechos=0;
+  try{for(let i=0;i<ups.length;i+=400){const b=writeBatch(fs);for(const [id,d] of ups.slice(i,i+400))b.update(doc(fs,'productos',id),d);await b.commit();hechos=Math.min(i+400,ups.length)}
+    close();toast(`${ups.length} productos actualizados`+(noEsta.length?` · ${noEsta.length} códigos no encontrados`:''));
+  }catch(e){btn.disabled=false;$('#ferr').textContent=hechos?`Se guardaron ${hechos}. Vuelve a importar: repetir no hace daño.`:'No se pudo guardar. Revisa tu conexión.'}
+}
+
 async function kardex(id){
   const p=P[id];if(!p)return;
   open(`<h2>${esc(p.nombre)}</h2><p class="hint">Cargando movimientos…</p>`);
@@ -719,9 +785,16 @@ document.addEventListener('click',async e=>{
   else if(a==='imp')openImp();
   else if(a==='doimp')doImp(b);
   else if(a==='imph')openImpH();
+  else if(a==='impm')openImpM();
+  else if(a==='doimpm')doImpM(b);
   else if(a==='doimph')doImpH(b);
   else if(a==='del')confirmBox('Anular movimiento','Se borrará este movimiento y el stock volverá a como estaba antes de él. No se puede deshacer.','dodel',k);
   else if(a==='dodel')anular(k);
+  else if(a==='nopedir'||a==='sipedir'){const v=a==='nopedir';updateDoc(doc(fs,'productos',k),{noPedir:v}).catch(()=>toast('No se pudo guardar'));if(P[k])P[k].noPedir=v;if(PED[k])PED[k].sel=false;render()}
+  else if(a==='pedtodo'||a==='pednada'){for(const p of faltan().filter(p=>!p.noPedir&&(!pmarca||p.marca===pmarca)))pedSel(p).sel=a==='pedtodo';render()}
+  else if(a==='pedcopy'){const ls=pedMarcados();const t=['Pedido '+(window.NOMBRE_NEGOCIO||'')+' · '+new Date().toLocaleDateString('es-PE'),...ls.map(p=>`${p.nombre}${p.presentacion&&p.presentacion!=='Unidad'?' '+p.presentacion:''}${p.marca?' ('+p.marca+')':''}: ${pedSel(p).q}`)].join('\n');
+    try{await navigator.clipboard.writeText(t);toast('Pedido copiado: pégalo en WhatsApp o en un correo')}catch(_){toast('Tu navegador no permitió copiar')}}
+  else if(a==='pedllego'){const ls=pedMarcados().map(p=>({p:p.id,q:+pedSel(p).q||1,c:0}));if(ls.length){openMov('ingreso',ls,'a');toast('Revisa las cantidades que llegaron y el costo antes de guardar')}}
   else if(a==='csv'){const t=[['Producto','Presentación','Marca','Categoría','Cantidad en almacén','Mínimo'].join('\t'),...active().map(p=>[p.nombre,p.presentacion,p.marca,p.categoria,st(p).a,+p.minA||0].join('\t'))].join('\n');
     try{await navigator.clipboard.writeText(t);toast('Tabla copiada: pégala en Excel')}catch(_){toast('Tu navegador no permitió copiar')}}
 });
@@ -738,6 +811,9 @@ document.addEventListener('change',e=>{
   if(id==='costemp'){setDoc(doc(fs,'config','general'),{costosEmpleados:e.target.checked},{merge:true}).then(()=>toast('Permiso actualizado')).catch(()=>toast('No se pudo cambiar el permiso'));return}
   if(id==='fm'){costoVis();return}
   if(id==='ccat'){ccat=e.target.value;render();return}
+  if(id==='pmarca'){pmarca=e.target.value;render();return}
+  if(e.target.dataset.ped){const p=P[e.target.dataset.ped];if(p){pedSel(p).sel=e.target.checked;render()}return}
+  if(e.target.dataset.pq){const p=P[e.target.dataset.pq];if(p){pedSel(p).q=Math.max(1,Math.round(+e.target.value||1));}return}
   if(id==='mcli'){cliente=e.target.checked;try{localStorage.setItem('modoCliente',cliente?'1':'0')}catch(_){}render();return}
   if(id==='pfoto'){const f=e.target.files?.[0];if(!f)return;$('#fmsg').textContent='Procesando foto…';
     comprimir(f).then(u=>{if(u.length>700000){$('#fmsg').textContent='La foto es demasiado pesada; prueba con otra.';return}fotoNueva=u;pintarFoto($('#fimg'),u);$('#fmsg').textContent='Foto lista. Se guardará al tocar Guardar.'})
@@ -748,6 +824,7 @@ document.addEventListener('change',e=>{
   else if(id==='fo'||id==='fd'||id==='fu'){if(form?.tipo==='traslado'){const o=$('#fo'),d=$('#fd');if(o.value===d.value){(id==='fo'?d:o).value=e.target.value==='a'?'t':'a'}}drawLines()}
 });
 const OLD={stock:'almacen',catalogo:'tienda'};
+document.addEventListener('toggle',e=>{if(e.target.id==='dno')verNo=e.target.open},true);
 const route=()=>{let h=location.hash.slice(1);h=OLD[h]||h;view=VW[h]?h:'inicio';render()};
 addEventListener('hashchange',route);route();
 </script>
