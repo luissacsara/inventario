@@ -23,6 +23,9 @@ window.FIREBASE_CONFIG = {
 // Tu correo: esta cuenta será la administradora principal.
 window.CORREO_DUENO = "luissacsara7@gmail.com";
 window.NOMBRE_NEGOCIO = "Luren";
+// Asistente virtual: pega aquí la dirección de tu Worker de Cloudflare (guía del asistente, paso 4).
+// Si la dejas vacía, el botón del asistente no aparece.
+window.ASISTENTE_URL = "";
 </script>
 <!-- ===================================================================== -->
 
@@ -39,7 +42,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--red);outline-offset
 
 .shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
 .side{background:light-dark(#17181a,#0c0c0e);color:#e9e9e7;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:22px 12px 16px;gap:16px;overflow-y:auto}
-.brand{padding:0 10px}.brand b{display:block;font:700 28px/1.05 "Barlow Condensed",sans-serif;color:#fff}.brand small{color:#a0a2a7;font-size:13px}
+.brand{padding:0 10px}.brand .ver{display:block;font-size:12px;opacity:.7;margin-top:2px}.brand b{display:block;font:700 28px/1.05 "Barlow Condensed",sans-serif;color:#fff}.brand small{color:#a0a2a7;font-size:13px}
 #navbar{display:flex;flex-direction:column;gap:2px;flex:1}
 .grp{font-size:12px;color:#8d8f95;font-weight:600;padding:14px 12px 4px}
 #navbar a{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:8px 12px;border-radius:9px;color:#d4d5d8;text-decoration:none;font-weight:600}
@@ -47,6 +50,13 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--red);outline-offset
 #navbar a.on{background:var(--red);color:#fff}
 .me{border-top:1px solid rgba(255,255,255,.12);padding:12px 10px 0;display:grid;gap:8px;font-size:14px;color:#b9bbbf}
 .me .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.25)}
+.subtabs{display:flex;gap:6px;margin-bottom:14px;border-bottom:2px solid var(--line);overflow-x:auto}
+.subtabs a{flex:none;padding:12px 16px;font-weight:700;font-size:17px;color:var(--mut);text-decoration:none;border-bottom:4px solid transparent;margin-bottom:-2px;display:flex;align-items:center;gap:6px}
+.subtabs a.on{color:var(--ink);border-color:var(--red)}
+.subtabs .badge{background:var(--red);color:#fff}
+.pgtop{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.zoomtop .btn{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.45);min-width:52px;min-height:48px;font-size:20px;font-weight:800}
+.zoomtop .zl{font-weight:600;opacity:.9}.zoomtop .zv{min-width:48px;text-align:center;font-weight:700;color:#fff}
 .zoom{display:flex;align-items:center;gap:6px}.zoom .btn{min-width:48px;font-size:17px;font-weight:700}.zoom span{min-width:44px;text-align:center;font-weight:600;color:#fff}
 .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:#fff;color:var(--red);font-size:12px;text-align:center;margin-left:6px}
 .pg{background:var(--band);color:#fff;padding:24px max(3vw,16px)}
@@ -166,12 +176,11 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 10:00</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
-    <a href="#almacen" data-v="almacen">Almacén</a>
-    <a href="#porpedir" data-v="porpedir" id="navPed">Por pedir</a>
+    <a href="#almacen" data-v="almacen" id="navAlm">Almacén</a>
     <a href="#tienda" data-v="tienda">Tienda</a>
     <div class="grp">Administración</div>
     <a href="#movimientos" data-v="movimientos">Movimientos</a>
@@ -179,15 +188,48 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
     <a href="#equipo" data-v="equipo" id="navEq" hidden>Equipo</a>
   </nav>
   <div class="me" id="mebox" hidden>
-    <div class="zoom" role="group" aria-label="Tamaño de letra"><button class="btn sm" data-a="zmenos" aria-label="Letra más pequeña">A−</button><span id="zval">100%</span><button class="btn sm" data-a="zmas" aria-label="Letra más grande">A+</button></div>
     <span id="meName"></span><button class="btn sm" data-a="salir">Salir</button></div>
 </aside>
 <div class="content">
-<header class="pg"><div class="in"><h1 id="pgt">Inventario</h1><p id="pgd"></p><div id="estado">Cargando…</div></div></header>
+<header class="pg"><div class="in"><div class="pgtop"><h1 id="pgt">Inventario</h1><div class="zoom zoomtop" role="group" aria-label="Tamaño de letra"><span class="zl">Letra</span><button class="btn" data-a="zmenos" aria-label="Letra más pequeña">A−</button><span class="zv">100%</span><button class="btn" data-a="zmas" aria-label="Letra más grande">A+</button></div></div><p id="pgd"></p><div id="estado">Cargando…</div></div></header>
 <main id="main"></main>
 </div></div>
 <div class="ov" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
+
+<style>
+#asisBtn{position:fixed;right:16px;bottom:16px;z-index:15;display:flex;align-items:center;gap:8px;min-height:56px;padding:0 20px 0 16px;border-radius:999px;border:0;background:var(--red);color:#fff;font:700 18px Barlow,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#asisBtn svg{width:26px;height:26px}
+#asis{position:fixed;right:16px;bottom:16px;z-index:16;width:min(440px,calc(100vw - 24px));height:min(640px,calc(100dvh - 32px));background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden}
+#asis header{display:flex;align-items:center;gap:8px;padding:12px 12px 12px 16px;background:var(--band);color:#fff}
+#asis header h2{font-size:24px;flex:1}
+#asis header .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+#asisLog{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:88%;padding:10px 14px;border-radius:14px;font-size:18px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.yo{align-self:flex-end;background:var(--ink);color:var(--bg);border-bottom-right-radius:4px}
+.msg.ia{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.err{align-self:flex-start;background:var(--redbg);color:var(--red);font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:15px;font-weight:600}
+#asisForm{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);align-items:center}
+#asisIn{flex:1;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:17px}
+#asisMic{width:52px;height:52px;border-radius:50%;border:2px solid var(--red);background:var(--card);color:var(--red);display:grid;place-items:center;flex:none}
+#asisMic.rec{background:var(--red);color:#fff;animation:pulso 1.2s infinite}
+#asisMic svg{width:24px;height:24px}
+#asisSend{min-height:52px;flex:none}
+@keyframes pulso{50%{box-shadow:0 0 0 8px rgba(200,16,46,.25)}}
+@media(max-width:600px){#asis{right:0;bottom:0;width:100vw;height:100dvh;border-radius:0}}
+</style>
+<button id="asisBtn" data-a="asisAbrir" hidden aria-label="Abrir el asistente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Preguntar</button>
+<section id="asis" hidden aria-label="Asistente del inventario">
+  <header><h2>Asistente</h2>
+    <button class="btn sm" data-a="asisVoz" id="asisVoz" aria-pressed="true">Voz: sí</button>
+    <button class="btn sm" data-a="asisCerrar" aria-label="Cerrar el asistente">Cerrar</button></header>
+  <div id="asisLog" aria-live="polite"></div>
+  <form id="asisForm"><button type="button" id="asisMic" data-a="asisMic" aria-label="Hablar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <input id="asisIn" placeholder="Escribe o toca el micrófono" autocomplete="off" maxlength="500" aria-label="Tu pregunta">
+    <button class="btn pri" id="asisSend" type="submit">Enviar</button></form>
+</section>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -307,7 +349,7 @@ function showWait(t){
   chrome(false);$('#pgt').textContent=$('#titulo').textContent;$('#pgd').textContent='';estado('Acceso pendiente');
   $('#main').innerHTML=`<div class="card login"><h2>Hola${ME?.nombre?', '+esc(ME.nombre):''}</h2><p>${esc(t)}</p><button class="btn" data-a="salir">Salir</button></div>`;
 }
-function stopData(){subs.forEach(f=>f());subs=[];if(hSub){hSub();hSub=null}if(cSub){cSub();cSub=null}started=false;loadedP=false;C={};costOK=false;CFG={}}
+function stopData(){$('#asisBtn').hidden=true;$('#asis').hidden=true;$('#asisLog').innerHTML='';try{asisHist=[]}catch(_){}subs.forEach(f=>f());subs=[];if(hSub){hSub();hSub=null}if(cSub){cSub();cSub=null}started=false;loadedP=false;C={};costOK=false;CFG={}}
 function stopAll(){stopData();if(meSub){meSub();meSub=null}}
 
 /* ---------- datos ---------- */
@@ -315,6 +357,7 @@ function startApp(){
   chrome(true);
   $('#meName').textContent=ME.nombre+' · '+(ROLES[ME.rol]||'');
   $('#navEq').hidden=!isAdmin();
+  $('#asisBtn').hidden=!window.ASISTENTE_URL;
   if(started){render();return}
   started=true;estado('Conectando…');
   const tm=setTimeout(()=>estado('Sin conexión: trabajando con los datos guardados en este equipo. Lo que registres se enviará al reconectar.'),10000);
@@ -344,7 +387,7 @@ function subHist(){
 
 /* ---------- vistas ---------- */
 const VW={inicio:['Inicio','Resumen del almacén y la tienda.'],
-  porpedir:['Por pedir','Productos del almacén que están en su mínimo o por debajo. Marca los que vas a pedir y arma el pedido.'],
+  porpedir:['Almacén · Por pedir','Productos del almacén que están en su mínimo o por debajo. Marca los que vas a pedir y arma el pedido.'],
   almacen:['Almacén','Cantidades en almacén, ingresos de mercadería, traslados a la tienda y salidas por mayor.'],
   tienda:['Tienda','Catálogo con precios, stock en tienda y el costo de las 3 últimas compras de cada producto.'],
   movimientos:['Movimientos','Historial de todo lo que entra, sale y se traslada.'],
@@ -353,10 +396,10 @@ const VW={inicio:['Inicio','Resumen del almacén y la tienda.'],
 function render(){
   if(!ME||!started)return;
   if(view==='equipo'&&!isAdmin())view='inicio';
-  document.querySelectorAll('#navbar a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
+  document.querySelectorAll('#navbar a').forEach(a=>a.classList.toggle('on',a.dataset.v===view||(view==='porpedir'&&a.dataset.v==='almacen')));
   const pend=U.filter(u=>u.rol==='pendiente').length;
   const nPed=faltan().filter(p=>!p.noPedir).length;
-  $('#navPed').innerHTML='Por pedir'+(nPed?`<span class="badge">${nPed}</span>`:'');
+  $('#navAlm').innerHTML='Almacén'+(nPed?`<span class="badge" title="Productos por pedir">${nPed}</span>`:'');
   $('#navEq').innerHTML='Equipo'+(pend?`<span class="badge">${pend}</span>`:'');
   $('#pgt').textContent=VW[view][0];$('#pgd').textContent=VW[view][1];
   const m=$('#main');
@@ -394,7 +437,9 @@ const faltan=()=>active().filter(p=>+p.minA>0&&st(p).a<=+p.minA).sort((x,y)=>st(
 const sugerido=p=>Math.max(1,Math.ceil(+p.minA*2-st(p).a));
 let PED={},pmarca='',verNo=false;
 const pedSel=p=>PED[p.id]||(PED[p.id]={sel:false,q:sugerido(p)});
-function vPedir(){
+const subAlm=()=>{const n=faltan().filter(p=>!p.noPedir).length;return `<div class="subtabs" role="tablist"><a href="#almacen" role="tab" class="${view==='almacen'?'on':''}">Stock del almacén</a><a href="#porpedir" role="tab" class="${view==='porpedir'?'on':''}">Por pedir${n?` <span class="badge">${n}</span>`:''}</a></div>`};
+function vPedir(){return subAlm()+vPedir0()}
+function vPedir0(){
   const todos=faltan(),marcas=[...new Set(todos.map(p=>p.marca).filter(Boolean))].sort();
   const lista=todos.filter(p=>!pmarca||p.marca===pmarca),si=lista.filter(p=>!p.noPedir),no=lista.filter(p=>p.noPedir);
   const sel=si.filter(p=>pedSel(p).sel);
@@ -421,7 +466,7 @@ const pedMarcados=()=>faltan().filter(p=>!p.noPedir&&(!pmarca||p.marca===pmarca)
 
 function vAlm(){
   const ps=active();
-  const acts=`<div class="acts">
+  const acts=subAlm()+`<div class="acts">
    <button class="btn pri" data-a="mov" data-t="ingreso" data-l="a">Ingreso de mercadería</button>
    <button class="btn" data-a="mov" data-t="traslado" data-l="a">Trasladar a tienda</button>
    <button class="btn" data-a="mov" data-t="salida" data-l="a">Salida por mayor</button>
@@ -774,6 +819,10 @@ document.addEventListener('click',async e=>{
   if(a==='tab'){loginTab=k;showLogin()}
   else if(a==='reset'){const m=$('#lmail').value.trim();if(!m){$('#lerr').textContent='Escribe tu correo arriba y vuelve a tocar "Olvidé mi contraseña".';return}
     try{await sendPasswordResetEmail(auth,m);$('#lerr').textContent='Te enviamos un correo para cambiar tu contraseña.'}catch(err){$('#lerr').textContent=authErr(err)}}
+  else if(a==='asisAbrir')asisAbrir();
+  else if(a==='asisCerrar')asisCerrar();
+  else if(a==='asisMic')asisMic();
+  else if(a==='asisVoz'){asisVoz=!asisVoz;try{localStorage.setItem('asisVoz',asisVoz?'1':'0')}catch(_){}b.textContent='Voz: '+(asisVoz?'sí':'no');b.setAttribute('aria-pressed',String(asisVoz));if(!asisVoz)try{speechSynthesis.cancel()}catch(_){}}
   else if(a==='zmas'||a==='zmenos'){setZoom(zoom+(a==='zmas'?0.1:-0.1))}
   else if(a==='salir'){close();signOut(auth)}
   else if(a==='close')close();
@@ -830,8 +879,58 @@ document.addEventListener('change',e=>{
 const OLD={stock:'almacen',catalogo:'tienda'};
 // Tamaño de letra: agranda o achica todo el contenido; se recuerda en cada equipo
 let zoom=1;try{zoom=+localStorage.getItem('zoomLetra')||1}catch(_){}
-function setZoom(z){zoom=Math.min(1.8,Math.max(0.8,Math.round(z*10)/10));const m=$('#main'),ov=$('#md');m.style.zoom=zoom;ov.style.zoom=zoom;$('#zval').textContent=Math.round(zoom*100)+'%';try{localStorage.setItem('zoomLetra',String(zoom))}catch(_){}}
+function setZoom(z){zoom=Math.min(1.8,Math.max(0.8,Math.round(z*10)/10));const m=$('#main'),ov=$('#md');m.style.zoom=zoom;ov.style.zoom=zoom;$('#asisLog').style.zoom=zoom;document.querySelectorAll('.zv').forEach(e=>e.textContent=Math.round(zoom*100)+'%');try{localStorage.setItem('zoomLetra',String(zoom))}catch(_){}}
 setZoom(zoom);
+/* ---------- asistente virtual ---------- */
+let asisHist=[],asisVoz=true,asisOcupado=false,reco=null;
+try{asisVoz=localStorage.getItem('asisVoz')!=='0'}catch(_){}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR)$('#asisMic').hidden=true;
+function asisMsg(txt,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=txt;$('#asisLog').appendChild(d);$('#asisLog').scrollTop=1e9;return d}
+function asisChips(){const c=document.createElement('div');c.className='chips';
+  for(const q of ['¿Qué me falta pedir en el almacén?','¿Qué hay que reponer en la tienda?','¿Cuántos LF7205 hay?','¿A cuánto compramos el BLS54 la última vez?']){const b=document.createElement('button');b.type='button';b.textContent=q;b.dataset.q=q;c.appendChild(b)}
+  $('#asisLog').appendChild(c)}
+function asisAbrir(){$('#asis').hidden=false;$('#asisBtn').hidden=true;$('#asisVoz').textContent='Voz: '+(asisVoz?'sí':'no');$('#asisVoz').setAttribute('aria-pressed',String(asisVoz));
+  if(!$('#asisLog').childElementCount){asisMsg('Hola '+(ME?.nombre||'')+'. Pregúntame por cualquier producto: cuánto hay, qué falta, a cuánto se compró. Puedes escribir o tocar el micrófono y hablar.','ia');asisChips()}
+  setTimeout(()=>$('#asisIn').focus(),50)}
+function asisCerrar(){$('#asis').hidden=true;$('#asisBtn').hidden=!window.ASISTENTE_URL;try{speechSynthesis.cancel()}catch(_){}if(reco)try{reco.stop()}catch(_){}}
+// Inventario que esta persona puede ver, en texto compacto (los costos solo si tiene permiso)
+function asisContexto(){
+  const L=[`HOY: ${new Date().toLocaleDateString('es-PE')}`,`USUARIO: ${ME?.nombre||''} (${ROLES[ME?.rol]||''})`,costOK?'COSTOS: visibles':'COSTOS: no visibles para este usuario','PRODUCTOS (codigo|marca|presentacion|a|t|minA|minT|pu|pm|compras|obs):'];
+  for(const p of active()){const s=st(p);let l=`${p.codigo||p.nombre}|${p.marca||''}|${p.presentacion||''}|a=${num(s.a)}|t=${num(s.t)}`;
+    if(+p.minA)l+=`|minA=${num(p.minA)}`;if(+p.minT)l+=`|minT=${num(p.minT)}`;if(+p.pMenor)l+=`|pu=${num(p.pMenor)}`;if(+p.pMayor)l+=`|pm=${num(p.pMayor)}`;
+    if(p.nombre&&p.codigo&&p.nombre!==p.codigo)l+=`|nombre=${p.nombre}`;if(p.noPedir)l+='|no se pide';
+    if(costOK){const u=ult3(p.id);if(u.length)l+='|compras: '+u.map(x=>`${cCompra(x)} ${fCompra(x)}${x.o?' ('+x.o+')':''}`).join('; ')}
+    L.push(l)}
+  const mv=H.slice(0,40);if(mv.length){L.push('MOVIMIENTOS RECIENTES:');for(const m of mv)L.push(`${fCorta(m.fechaMs)} ${TIPOS[m.tipo]||m.tipo} ${ruta(m)}: ${(m.items||[]).map(i=>(P[i.p]?.codigo||P[i.p]?.nombre||i.n||'?')+' x'+num(i.q)).join(', ')}${m.porNombre?' ('+m.porNombre+')':''}`)}
+  return L.join('\n')}
+function asisHablar(t){if(!asisVoz||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/[*_#|]/g,' '));u.lang='es-PE';const v=speechSynthesis.getVoices().find(v=>/^es/i.test(v.lang));if(v)u.voice=v;u.rate=1;speechSynthesis.speak(u)}catch(_){}}
+async function asisPreguntar(q){
+  q=String(q||'').trim();if(!q||asisOcupado)return;asisOcupado=true;$('#asisIn').value='';$('#asisSend').disabled=true;
+  asisMsg(q,'yo');const esp=asisMsg('Buscando…','ia');
+  try{
+    const tok=await auth.currentUser.getIdToken();
+    const r=await fetch(window.ASISTENTE_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({pregunta:q,contexto:asisContexto(),historial:asisHist})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||!d.respuesta)throw new Error(d.error||'No pude responder ahora. Inténtalo en un momento.');
+    esp.textContent=d.respuesta;asisHist.push({rol:'usuario',texto:q},{rol:'asistente',texto:d.respuesta});asisHist=asisHist.slice(-6);asisHablar(d.respuesta);
+  }catch(e){esp.className='msg err';esp.textContent=navigator.onLine?(e.message||'No pude responder.'):'Sin internet: el asistente necesita conexión.'}
+  finally{asisOcupado=false;$('#asisSend').disabled=false;$('#asisLog').scrollTop=1e9}
+}
+function asisMic(){
+  if(!SR)return;if(reco){try{reco.stop()}catch(_){}return}
+  try{speechSynthesis.cancel()}catch(_){}
+  reco=new SR();reco.lang='es-PE';reco.interimResults=true;reco.maxAlternatives=1;
+  const btn=$('#asisMic');btn.classList.add('rec');btn.setAttribute('aria-label','Detener');let final='';
+  reco.onresult=e=>{let t='';for(const r of e.results){t+=r[0].transcript;if(r.isFinal)final=t}$('#asisIn').value=t};
+  reco.onerror=e=>{if(e.error==='not-allowed')toast('Permite el uso del micrófono en tu navegador')};
+  reco.onend=()=>{btn.classList.remove('rec');btn.setAttribute('aria-label','Hablar');reco=null;const q=(final||$('#asisIn').value).trim();if(q)asisPreguntar(q)};
+  try{reco.start()}catch(_){reco=null;btn.classList.remove('rec')}
+}
+document.addEventListener('submit',e=>{if(e.target.id==='asisForm'){e.preventDefault();asisPreguntar($('#asisIn').value)}});
+document.addEventListener('click',e=>{const c=e.target.closest('.chips button');if(c)asisPreguntar(c.dataset.q)});
+if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{};
+
 document.addEventListener('toggle',e=>{if(e.target.id==='dno')verNo=e.target.open},true);
 const route=()=>{let h=location.hash.slice(1);h=OLD[h]||h;view=VW[h]?h:'inicio';render()};
 addEventListener('hashchange',route);route();
