@@ -190,7 +190,7 @@ textarea{min-height:160px;font-family:ui-monospace,monospace!important;font-size
 
 <div class="shell">
 <aside class="side">
-  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 18:40 código directo</small></div>
+  <div class="brand"><b id="titulo">Inventario</b><small>Control de almacén y tienda</small><small class="ver">versión 16/12/2026 · 18:50 reiniciar</small></div>
   <nav id="navbar" hidden>
     <a href="#inicio" data-v="inicio">Inicio</a>
     <div class="grp">Operación</div>
@@ -786,7 +786,38 @@ function vEq(){
   ${us.map(u=>{const dueno=u.email===DUENO,yo=u.uid===ME.uid;return `<tr><td><b>${esc(u.nombre)}</b>${yo?' <span class="tag t-n">Tú</span>':''}</td><td>${esc(u.email)}</td>
    <td>${dueno||yo?`<span class="tag t-ok">${esc(ROLES[dueno?'admin':u.rol]||u.rol)}</span>`:`<select data-rol="${esc(u.uid)}" aria-label="Rol">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k===u.rol?'selected':''}>${v}</option>`).join('')}</select>`}</td>
    <td>${esc(fmtF(u.creado))}</td></tr>`}).join('')}
-  </tbody></table></div>`;
+  </tbody></table></div>
+  ${isAdmin()?`<div class="card" style="padding:14px 16px;margin-top:22px;border-left:5px solid var(--red)"><b>Empezar de cero</b><p class="hint" style="margin:4px 0 10px">Deja el stock en 0 y borra los datos de prueba. Los productos, categorías e historial de compras importado se mantienen.</p><button class="btn" data-a="reinicio">Reiniciar sistema…</button></div>`:''}`;
+}
+function openReset(){
+  const hoy=new Date();const d=`${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,'0')}-${String(hoy.getDate()).padStart(2,'0')}`;
+  open(`<h2>Reiniciar sistema</h2>
+  <p class="hint" style="margin-top:0">Los <b>${active().length} productos</b>, sus categorías, precios de venta y el <b>historial de compras importado</b> se mantienen. Esto no se puede deshacer.</p>
+  <label class="chk"><input type="checkbox" checked disabled> Poner el stock de almacén y tienda en 0</label>
+  <label class="chk"><input type="checkbox" id="rmin" checked> Poner los mínimos en 0 (almacén y tienda)</label>
+  <label class="chk"><input type="checkbox" id="rmov" checked> Borrar todos los movimientos (ingresos, salidas, traslados, ajustes)</label>
+  <label class="chk"><input type="checkbox" id="rped" checked> Borrar todos los pedidos (de tienda y al proveedor)</label>
+  <label class="chk"><input type="checkbox" id="rcos" checked> Borrar los costos de compra registrados en el sistema desde el</label>
+  <div class="grid"><label class="f">Fecha de inicio de las pruebas<input id="rfec" type="date" value="${d}"></label></div>
+  <p class="hint">Así se borran los costos que se anotaron al probar ingresos, sin tocar las compras que importaste del Excel.</p>
+  <label class="f">Para confirmar escribe <b>BORRAR</b><input id="rconf" autocomplete="off"></label>
+  <div class="err" id="ferr"></div><div class="mfoot"><button class="btn" data-a="close">Cancelar</button><button class="btn pri" data-a="doreinicio">Reiniciar</button></div>`);
+}
+async function doReset(btn){
+  if($('#rconf').value.trim().toUpperCase()!=='BORRAR'){$('#ferr').textContent='Escribe BORRAR para confirmar.';return}
+  const rmin=$('#rmin').checked,rmov=$('#rmov').checked,rped=$('#rped').checked,rcos=$('#rcos').checked;
+  const [y,m,dd]=($('#rfec').value||'').split('-').map(Number),corte=y?new Date(y,m-1,dd).getTime():Date.now();
+  btn.disabled=true;btn.textContent='Reiniciando…';
+  try{
+    const ops=[];
+    for(const p of Object.values(P)){const d={a:0,t:0};if(rmin){d.minA=0;d.minT=0}ops.push(['u','productos/'+p.id,d])}
+    if(rmov)for(const x of (await getDocs(collection(fs,'movimientos'))).docs)ops.push(['d','movimientos/'+x.id]);
+    if(rped)for(const x of (await getDocs(collection(fs,'pedidos'))).docs)ops.push(['d','pedidos/'+x.id]);
+    if(rcos)for(const x of (await getDocs(collection(fs,'costos'))).docs){const h=x.data().h||[],k=h.filter(e=>!((+e.f||0)>=corte&&!e.fl));if(k.length!==h.length)ops.push(['u','costos/'+x.id,{h:k}])}
+    for(let i=0;i<ops.length;i+=400){const b=writeBatch(fs);for(const [t,path,d] of ops.slice(i,i+400)){const [c,id]=path.split('/');if(t==='u')b.update(doc(fs,c,id),d);else b.delete(doc(fs,c,id))}await b.commit()}
+    CARRO=[];carroSave();PED={};FALT=null;HPED=null;MES=null;H=[];
+    close();toast('Sistema reiniciado: stock en 0'+(rmin?' y sin mínimos':''));render();
+  }catch(e){btn.disabled=false;btn.textContent='Reiniciar';$('#ferr').textContent=e?.code==='permission-denied'?'No tienes permiso: solo un administrador puede reiniciar.':'Se cortó a la mitad. Vuelve a tocar Reiniciar: repetirlo no hace daño.'}
 }
 
 /* ---------- modales ---------- */
@@ -1205,6 +1236,8 @@ document.addEventListener('click',async e=>{
   else if(a==='hpprov'){hpTipo='proveedor'}
   else if(a==='faltrel'){FALT=null;render()}
   else if(a==='ped')openPed();
+  else if(a==='reinicio')openReset();
+  else if(a==='doreinicio')doReset(b);
   else if(a==='carro')carroTog(b.dataset.k);
   else if(a==='pedsug')pedSug();
   else if(a==='saveped')savePed();
